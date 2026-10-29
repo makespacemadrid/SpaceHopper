@@ -1,49 +1,37 @@
 package com.mks.hackerspaces
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
-class SpaceRepository(private val context: Context) {
-    private val FAVORITES_KEY = stringPreferencesKey("favorites")
-    private val NOTIFICATION_SPACES_KEY = stringPreferencesKey("notification_spaces")
-    
-    // Settings Keys
-    private val REFRESH_INTERVAL_KEY = longPreferencesKey("refresh_interval") // in minutes
-    private val NOTIFICATIONS_ENABLED_KEY = booleanPreferencesKey("notifications_enabled")
-    private val UNSAFE_SSL_KEY = booleanPreferencesKey("unsafe_ssl")
-    private val MAX_SPACES_KEY = intPreferencesKey("max_spaces")
+class SpaceRepository(context: Context) {
+    private val context = context.applicationContext
 
     private val gson = Gson()
-    
-    // In-memory cache for spaces
-    private val spacesCache = ConcurrentHashMap<String, SpaceApi>()
-    private val CACHE_DURATION_MS = 15 * 60 * 1000L // 15 minutes
-    private val spacesCacheTimestamp = ConcurrentHashMap<String, Long>()
 
-    // Settings Flows
-    val refreshInterval: Flow<Long> = context.dataStore.data.map { it[REFRESH_INTERVAL_KEY] ?: 15L }
+    val refreshInterval: Flow<Long> = context.dataStore.data.map { it[REFRESH_INTERVAL_KEY] ?: DEFAULT_REFRESH_MINUTES }
     val notificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[NOTIFICATIONS_ENABLED_KEY] ?: false }
-    val unsafeSsl: Flow<Boolean> = context.dataStore.data.map { it[UNSAFE_SSL_KEY] ?: true }
+    val unsafeSsl: Flow<Boolean> = context.dataStore.data.map { it[UNSAFE_SSL_KEY] ?: false }
     val maxSpaces: Flow<Int> = context.dataStore.data.map { it[MAX_SPACES_KEY] ?: 200 }
 
+    val favorites: Flow<Set<String>> = context.dataStore.data.map { it.readSet(FAVORITES_KEY) }
+    val notificationSpaces: Flow<Set<String>> = context.dataStore.data.map { it.readSet(NOTIFICATION_SPACES_KEY) }
+
     suspend fun updateRefreshInterval(minutes: Long) {
-        context.dataStore.edit { it[REFRESH_INTERVAL_KEY] = minutes }
+        context.dataStore.edit { it[REFRESH_INTERVAL_KEY] = minutes.coerceAtLeast(MIN_REFRESH_MINUTES) }
     }
 
     suspend fun updateNotificationsEnabled(enabled: Boolean) {
@@ -52,93 +40,67 @@ class SpaceRepository(private val context: Context) {
 
     suspend fun updateUnsafeSsl(enabled: Boolean) {
         context.dataStore.edit { it[UNSAFE_SSL_KEY] = enabled }
-        // We need to invalidate the Retrofit instance effectively
-        RetrofitInstance.reset()
+        // Responses fetched with the previous trust policy shouldn't be served anymore
+        spacesCache.clear()
     }
 
     suspend fun updateMaxSpaces(max: Int) {
-        context.dataStore.edit { it[MAX_SPACES_KEY] = max }
+        context.dataStore.edit { it[MAX_SPACES_KEY] = max.coerceAtLeast(1) }
     }
 
-    suspend fun getDirectory(): Map<String, String> {
-        // We pass the SSL setting check to the network layer indirectly via RetrofitInstance re-creation
-        // But here we just call the api.
-        return RetrofitInstance.getApi(isUnsafeSslEnabled()).getDirectory()
-    }
+    suspend fun isUnsafeSslEnabled(): Boolean = unsafeSsl.first()
 
-    private suspend fun isUnsafeSslEnabled(): Boolean {
-        return try {
-             context.dataStore.data.first()[UNSAFE_SSL_KEY] ?: true
-        } catch (e: Exception) { true }
-    }
+    suspend fun getDirectory(): Map<String, String> =
+        RetrofitInstance.getApi(isUnsafeSslEnabled()).getDirectory()
 
     suspend fun getSpace(url: String, forceRefresh: Boolean = false): SpaceApi {
         if (!forceRefresh) {
-            val cachedSpace = spacesCache[url]
-            val timestamp = spacesCacheTimestamp[url]
-            
-            if (cachedSpace != null && timestamp != null) {
-                if (System.currentTimeMillis() - timestamp < CACHE_DURATION_MS) {
-                    return cachedSpace
-                }
+            spacesCache[url]?.let { (space, timestamp) ->
+                if (System.currentTimeMillis() - timestamp < CACHE_TTL_MS) return space
             }
         }
-        
-        return withContext(Dispatchers.IO) {
-            val isUnsafe = context.dataStore.data.first()[UNSAFE_SSL_KEY] ?: true
-            val space = RetrofitInstance.getApi(isUnsafe).getSpace(url).copy(url = url)
-            
-            if (space.space == null) throw Exception("Invalid space data: name missing")
-            
-            spacesCache[url] = space
-            spacesCacheTimestamp[url] = System.currentTimeMillis()
-            space
+
+        val json = RetrofitInstance.getApi(isUnsafeSslEnabled()).getSpace(url)
+        val space = SpaceApiParser.parse(json, url)
+        spacesCache[url] = space to System.currentTimeMillis()
+        return space
+    }
+
+    suspend fun toggleFavorite(spaceUrl: String) = toggleInSet(FAVORITES_KEY, spaceUrl)
+
+    suspend fun toggleNotification(spaceUrl: String) = toggleInSet(NOTIFICATION_SPACES_KEY, spaceUrl)
+
+    private suspend fun toggleInSet(key: Preferences.Key<String>, value: String) {
+        context.dataStore.edit { preferences ->
+            val current = preferences.readSet(key).toMutableSet()
+            if (!current.remove(value)) current.add(value)
+            preferences[key] = gson.toJson(current)
         }
     }
 
-    val favorites: Flow<Set<String>> = context.dataStore.data
-        .map { preferences ->
-            val json = preferences[FAVORITES_KEY] ?: "[]"
-            val type = object : TypeToken<Set<String>>() {}.type
-            gson.fromJson(json, type)
-        }
-        
-    val notificationSpaces: Flow<Set<String>> = context.dataStore.data
-        .map { preferences ->
-            val json = preferences[NOTIFICATION_SPACES_KEY] ?: "[]"
-            val type = object : TypeToken<Set<String>>() {}.type
-            gson.fromJson(json, type)
-        }
-
-    suspend fun toggleFavorite(spaceUrl: String) {
-        context.dataStore.edit { preferences ->
-            val json = preferences[FAVORITES_KEY] ?: "[]"
-            val type = object : TypeToken<MutableSet<String>>() {}.type
-            val currentFavorites: MutableSet<String> = gson.fromJson(json, type)
-            
-            if (currentFavorites.contains(spaceUrl)) {
-                currentFavorites.remove(spaceUrl)
-            } else {
-                currentFavorites.add(spaceUrl)
-            }
-            
-            preferences[FAVORITES_KEY] = gson.toJson(currentFavorites)
+    private fun Preferences.readSet(key: Preferences.Key<String>): Set<String> {
+        val json = this[key] ?: return emptySet()
+        return try {
+            gson.fromJson<Set<String>>(json, object : TypeToken<LinkedHashSet<String>>() {}.type) ?: emptySet()
+        } catch (e: Exception) {
+            emptySet()
         }
     }
-    
-    suspend fun toggleNotification(spaceUrl: String) {
-        context.dataStore.edit { preferences ->
-            val json = preferences[NOTIFICATION_SPACES_KEY] ?: "[]"
-            val type = object : TypeToken<MutableSet<String>>() {}.type
-            val currentNotifications: MutableSet<String> = gson.fromJson(json, type)
-            
-            if (currentNotifications.contains(spaceUrl)) {
-                currentNotifications.remove(spaceUrl)
-            } else {
-                currentNotifications.add(spaceUrl)
-            }
-            
-            preferences[NOTIFICATION_SPACES_KEY] = gson.toJson(currentNotifications)
-        }
+
+    companion object {
+        const val DEFAULT_REFRESH_MINUTES = 15L
+        // WorkManager does not allow periodic work more often than every 15 minutes
+        const val MIN_REFRESH_MINUTES = 15L
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
+
+        private val FAVORITES_KEY = stringPreferencesKey("favorites")
+        private val NOTIFICATION_SPACES_KEY = stringPreferencesKey("notification_spaces")
+        private val REFRESH_INTERVAL_KEY = longPreferencesKey("refresh_interval")
+        private val NOTIFICATIONS_ENABLED_KEY = booleanPreferencesKey("notifications_enabled")
+        private val UNSAFE_SSL_KEY = booleanPreferencesKey("unsafe_ssl")
+        private val MAX_SPACES_KEY = intPreferencesKey("max_spaces")
+
+        // Shared by every repository instance (activity, widgets, workers) in the process
+        private val spacesCache = ConcurrentHashMap<String, Pair<SpaceApi, Long>>()
     }
 }

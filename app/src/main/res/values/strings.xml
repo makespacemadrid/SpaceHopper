@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">SpaceHopper</string>
+    <string name="widget_description">Open/closed status of a hackerspace</string>
+    <string name="widget_minimal_description">Status icon of a hackerspace</string>
 </resources>

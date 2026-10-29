@@ -20,8 +20,8 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
-import androidx.core.graphics.drawable.toBitmap
-import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
@@ -106,7 +106,7 @@ fun MapScreen(viewModel: SpaceViewModel) {
 
 fun createCustomMarker(context: android.content.Context, color: Int): Drawable {
     val radius = 20f
-    val bitmap = Bitmap.createBitmap((radius * 2).toInt(), (radius * 2).toInt(), Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap((radius * 2).toInt(), (radius * 2).toInt())
     val canvas = Canvas(bitmap)
     val paint = Paint().apply {
         isAntiAlias = true
@@ -123,5 +123,5 @@ fun createCustomMarker(context: android.content.Context, color: Int): Drawable {
     paint.strokeWidth = 2f
     canvas.drawCircle(radius, radius, radius - 1, paint)
     
-    return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
+    return bitmap.toDrawable(context.resources)
 }

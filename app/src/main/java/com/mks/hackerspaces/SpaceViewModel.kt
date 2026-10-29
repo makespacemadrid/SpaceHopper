@@ -6,11 +6,16 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import androidx.work.ExistingPeriodicWorkPolicy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class MapFilter {
@@ -43,7 +48,10 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
             MapFilter.MY_SPACES -> mySpaces
             MapFilter.ALL_SPACES -> allSpacesMap.values.toList()
         }
-    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     private val _selectedSpace = MutableStateFlow<SpaceApi?>(null)
     val selectedSpace: StateFlow<SpaceApi?> = _selectedSpace.asStateFlow()
@@ -62,35 +70,28 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
                 refreshMySpaces(favorites)
             }
         }
-        
-        // React to unsafe SSL changes to maybe refresh data? 
-        // For now, next fetch will pick it up.
     }
     
-    private fun <T> kotlinx.coroutines.flow.Flow<T>.stateIn(
-        scope: kotlinx.coroutines.CoroutineScope,
-        started: kotlinx.coroutines.flow.SharingStarted,
-        initialValue: T
-    ): StateFlow<T> {
-        val mutable = MutableStateFlow(initialValue)
-        scope.launch {
-            this@stateIn.collect {
-                mutable.value = it
-            }
-        }
-        return mutable.asStateFlow()
-    }
-
     fun updateRefreshInterval(minutes: Long) {
-        viewModelScope.launch { repository.updateRefreshInterval(minutes) }
+        viewModelScope.launch {
+            repository.updateRefreshInterval(minutes)
+            SpaceWidgets.schedulePeriodic(getApplication(), ExistingPeriodicWorkPolicy.UPDATE)
+        }
     }
 
     fun updateNotificationsEnabled(enabled: Boolean) {
-        viewModelScope.launch { repository.updateNotificationsEnabled(enabled) }
+        viewModelScope.launch {
+            repository.updateNotificationsEnabled(enabled)
+            SpaceWidgets.schedulePeriodic(getApplication())
+        }
     }
 
     fun updateUnsafeSsl(enabled: Boolean) {
-        viewModelScope.launch { repository.updateUnsafeSsl(enabled) }
+        viewModelScope.launch {
+            repository.updateUnsafeSsl(enabled)
+            refreshMySpaces(repository.favorites.first(), forceRefresh = true)
+            SpaceWidgets.refreshNow(getApplication())
+        }
     }
 
     fun updateMaxSpaces(max: Int) {
@@ -158,24 +159,43 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshMySpaces() {
         viewModelScope.launch {
-            val favorites = repository.favorites.first()
-            refreshMySpaces(favorites)
+            refreshMySpaces(repository.favorites.first(), forceRefresh = true)
         }
     }
 
-    private suspend fun refreshMySpaces(favorites: Set<String>) {
-        val deferredSpaces = favorites.map { url ->
-            viewModelScope.async {
-                try {
-                    repository.getSpace(url)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    null
+    private suspend fun refreshMySpaces(favorites: Set<String>, forceRefresh: Boolean = false) {
+        _isRefreshing.value = true
+        try {
+            val names = _directory.value.entries.associate { (name, url) -> url to name }
+            // Unreachable (or still loading) favorites stay visible with unknown status so they can be managed
+            fun placeholder(url: String) =
+                SpaceApi(space = names[url] ?: url, logo = null, url = url, location = null, state = null, contact = null, sensors = null)
+
+            // Show every favorite right away (previous data if we had it) and fill each one in as it
+            // arrives, so a single slow space doesn't block the whole list
+            val previous = _mySpaces.value.associateBy { it.url }
+            val order = favorites.toList()
+            val current = order.associateWith { previous[it] ?: placeholder(it) }.toMutableMap()
+            _mySpaces.value = order.map { current.getValue(it) }
+
+            coroutineScope {
+                order.forEach { url ->
+                    launch {
+                        val space = try {
+                            repository.getSpace(url, forceRefresh)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            placeholder(url)
+                        }
+                        current[url] = space
+                        _mySpaces.value = order.map { current.getValue(it) }
+                    }
                 }
             }
+        } finally {
+            _isRefreshing.value = false
         }
-        val spaces = deferredSpaces.awaitAll().filterNotNull()
-        _mySpaces.value = spaces
     }
 
     fun toggleFavorite(spaceUrl: String) {
@@ -193,4 +213,11 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     }
     
     val favorites = repository.favorites
+    val notificationSpaces = repository.notificationSpaces
+
+    fun toggleNotification(spaceUrl: String) {
+        viewModelScope.launch {
+            repository.toggleNotification(spaceUrl)
+        }
+    }
 }
