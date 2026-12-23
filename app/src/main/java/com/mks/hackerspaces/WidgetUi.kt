@@ -94,6 +94,7 @@ internal fun statusText(context: Context, view: SpaceView): String = context.get
 
 /** Status in the few characters an icon widget has: what went wrong, or the status in doubt. */
 internal fun tinyText(context: Context, view: SpaceView): String = when {
+    view.refreshing -> context.getString(R.string.widget_updating)
     view.problem == Problem.OFFLINE -> context.getString(R.string.widget_offline)
     view.problem == Problem.UNREACHABLE -> context.getString(R.string.widget_unreachable)
     view.doubtful && view.status == SpaceStatus.OPEN -> context.getString(R.string.widget_status_open_doubt)
