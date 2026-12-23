@@ -92,6 +92,29 @@ internal fun statusText(context: Context, view: SpaceView): String = context.get
     }
 )
 
+/** Status in the few characters an icon widget has: what went wrong, or the status in doubt. */
+internal fun tinyText(context: Context, view: SpaceView): String = when {
+    view.problem == Problem.OFFLINE -> context.getString(R.string.widget_offline)
+    view.problem == Problem.UNREACHABLE -> context.getString(R.string.widget_unreachable)
+    view.doubtful && view.status == SpaceStatus.OPEN -> context.getString(R.string.widget_status_open_doubt)
+    view.doubtful && view.status == SpaceStatus.CLOSED -> context.getString(R.string.widget_status_closed_doubt)
+    else -> statusText(context, view)
+}
+
+/** When the data is from and, if the space could not be reached, why. */
+internal fun timeText(context: Context, view: SpaceView): String {
+    val dataAt = view.dataAt
+    return when {
+        view.refreshing || dataAt == null -> ageText(context, view)
+        view.problem != Problem.NONE -> context.getString(
+            R.string.widget_problem_short,
+            context.getString(if (view.problem == Problem.OFFLINE) R.string.widget_offline else R.string.widget_unreachable),
+            formatTime(context, dataAt)
+        )
+        else -> formatTime(context, dataAt)
+    }
+}
+
 /** How old the data is, or what is going on instead. */
 internal fun ageText(context: Context, view: SpaceView, withSince: Boolean = false): String {
     val problem = when (view.problem) {

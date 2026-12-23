@@ -9,6 +9,9 @@
     <string name="widget_status_unknown">Unknown</string>
     <string name="widget_status_was_open">Was open</string>
     <string name="widget_status_was_closed">Was closed</string>
+    <string name="widget_status_open_doubt">Open?</string>
+    <string name="widget_status_closed_doubt">Closed?</string>
+    <string name="widget_problem_short">%1$s · %2$s</string>
     <string name="widget_updated">Updated %1$s</string>
     <string name="widget_updated_since">Since %1$s · updated %2$s</string>
     <string name="widget_updating">Updating…</string>

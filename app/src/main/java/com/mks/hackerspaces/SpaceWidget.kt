@@ -174,7 +174,11 @@ private fun Card(context: Context, space: SingleSpace) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Emblem(space, 40)
                 Spacer(GlanceModifier.width(10.dp))
-                Text(statusText(context, view), style = statusStyle.copy(fontSize = 20.sp), maxLines = 1)
+                Text(
+                    statusText(context, view),
+                    style = statusStyle.copy(fontSize = if (size.width < 250.dp) 16.sp else 20.sp),
+                    maxLines = 2
+                )
             }
             Spacer(GlanceModifier.height(6.dp))
             Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {

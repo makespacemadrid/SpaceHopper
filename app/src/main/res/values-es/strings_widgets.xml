@@ -11,6 +11,9 @@
     <string name="widget_status_unknown">Sin estado</string>
     <string name="widget_status_was_open">Estaba abierto</string>
     <string name="widget_status_was_closed">Estaba cerrado</string>
+    <string name="widget_status_open_doubt">¿Abierto?</string>
+    <string name="widget_status_closed_doubt">¿Cerrado?</string>
+    <string name="widget_problem_short">%1$s · %2$s</string>
     <string name="widget_updated">Actualizado %1$s</string>
     <string name="widget_updated_since">Desde %1$s · act. %2$s</string>
     <string name="widget_updating">Actualizando…</string>

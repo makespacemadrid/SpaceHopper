@@ -118,7 +118,7 @@ private fun Icon(space: SingleSpace) {
         ) {
             symbol()
             Text(
-                statusText(context, view),
+                tinyText(context, view),
                 style = small.copy(color = statusColor(view.status), fontSize = 12.sp, fontWeight = FontWeight.Bold),
                 maxLines = 1
             )

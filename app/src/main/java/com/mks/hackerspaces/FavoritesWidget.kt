@@ -124,11 +124,7 @@ private fun SpaceRow(view: SpaceView) {
                     style = TextStyle(color = statusColor(view.status), fontSize = 12.sp, fontWeight = FontWeight.Bold),
                     maxLines = 1
                 )
-                Text(
-                    view.dataAt?.let { formatTime(context, it) } ?: ageText(context, view),
-                    style = detail,
-                    maxLines = 1
-                )
+                Text(timeText(context, view), style = detail, maxLines = 1)
             }
         }
     }
