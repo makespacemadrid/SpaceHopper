@@ -41,7 +41,7 @@ import androidx.glance.text.TextStyle
 class SpaceWidget : GlanceAppWidget() {
 
     override val sizeMode = SizeMode.Responsive(
-        setOf(TINY, SHORT, SHORT_WIDE, NARROW_TALL, TALL, LARGE)
+        setOf(TINY, SHORT, MEDIUM, WIDE, NARROW_TALL, TALL, NARROW_LARGE, LARGE)
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -59,10 +59,14 @@ class SpaceWidget : GlanceAppWidget() {
         val TINY = DpSize(110.dp, 40.dp)
         val SHORT = DpSize(180.dp, 40.dp)
         /** Name, status and age. */
-        val SHORT_WIDE = DpSize(180.dp, 72.dp)
+        val MEDIUM = DpSize(180.dp, 72.dp)
+        /** The same, with the space's image beside them. */
+        val WIDE = DpSize(250.dp, 72.dp)
         val NARROW_TALL = DpSize(110.dp, 100.dp)
         /** Adds the space's message. */
         val TALL = DpSize(180.dp, 130.dp)
+        /** Room for a long name and a whole message, at either width. */
+        val NARROW_LARGE = DpSize(180.dp, 180.dp)
         val LARGE = DpSize(250.dp, 180.dp)
     }
 }
@@ -124,6 +128,25 @@ private fun Card(context: Context, space: SingleSpace) {
             Text(ageText(context, view), style = detailStyle.copy(textAlign = TextAlign.Center), maxLines = 2)
         }
 
+        // The name takes the whole width: beside an image and a button it would not fit
+        size.height < 130.dp && size.width < 250.dp -> Column(
+            modifier = surface.padding(start = 12.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(view.name, style = nameStyle.copy(fontSize = 14.sp), maxLines = 1)
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusShape(view, 16.dp)
+                        Spacer(GlanceModifier.width(6.dp))
+                        Text(statusText(context, view), style = statusStyle.copy(fontSize = 13.sp), maxLines = 1)
+                    }
+                    Text(ageText(context, view), style = detailStyle, maxLines = 1)
+                }
+                RefreshButton(36.dp)
+            }
+        }
+
         size.height < 130.dp -> Row(
             modifier = surface.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -140,7 +163,12 @@ private fun Card(context: Context, space: SingleSpace) {
 
         else -> Column(modifier = surface.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(view.name, style = nameStyle.copy(fontSize = 17.sp), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+                Text(
+                    view.name,
+                    style = nameStyle.copy(fontSize = 17.sp),
+                    maxLines = if (size.height >= 180.dp) 2 else 1,
+                    modifier = GlanceModifier.defaultWeight()
+                )
                 RefreshButton(44.dp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,12 +182,12 @@ private fun Card(context: Context, space: SingleSpace) {
                     Text(
                         it,
                         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
-                        maxLines = if (size.height >= 180.dp) 4 else 1,
+                        maxLines = if (size.height >= 180.dp) 5 else 1,
                         modifier = GlanceModifier.padding(end = 8.dp)
                     )
                 }
             }
-            Text(ageText(context, view, withSince = size.width >= 180.dp), style = detailStyle, maxLines = 1)
+            Text(ageText(context, view, withSince = size.width >= 250.dp), style = detailStyle, maxLines = 1)
         }
     }
 }
