@@ -11,6 +11,7 @@
     <!-- MapLibre declares these, the app uses neither -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="true"
@@ -47,7 +48,8 @@
 
         <receiver
             android:name=".SpaceWidgetReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_card_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -58,13 +60,36 @@
 
         <receiver
             android:name=".SpaceWidgetMinimalReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_icon_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/space_widget_minimal_info" />
+        </receiver>
+
+        <receiver
+            android:name=".FavoritesWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_favorites_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/favorites_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".BackgroundReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
         </receiver>
 
         <receiver

@@ -127,6 +127,11 @@ class SpaceRepository(
         }
     }
 
+    /** When the space was last heard from or tried, successfully or not. */
+    suspend fun lastAttempt(url: String): Long? = store.read().spaces[url]?.let { stored ->
+        listOfNotNull(stored.dataAt, stored.failedAt).maxOrNull()
+    }
+
     suspend fun refreshAll(urls: Collection<String>, maxAgeMs: Long? = null) {
         coroutineScope {
             urls.map { async { refresh(it, maxAgeMs) } }.awaitAll()

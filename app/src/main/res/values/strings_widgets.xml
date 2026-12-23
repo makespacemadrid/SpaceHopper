@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_card_name">Space status</string>
+    <string name="widget_icon_name">Space status (icon)</string>
+    <string name="widget_favorites_name">My spaces</string>
+    <string name="widget_favorites_description">Your favourite hackerspaces and whether they are open</string>
+    <string name="widget_status_open">Open</string>
+    <string name="widget_status_closed">Closed</string>
+    <string name="widget_status_unknown">Unknown</string>
+    <string name="widget_status_was_open">Was open</string>
+    <string name="widget_status_was_closed">Was closed</string>
+    <string name="widget_updated">Updated %1$s</string>
+    <string name="widget_updated_since">Since %1$s · updated %2$s</string>
+    <string name="widget_updating">Updating…</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_offline">No network</string>
+    <string name="widget_unreachable">Not responding</string>
+    <string name="widget_problem_at">%1$s · data from %2$s</string>
+    <string name="widget_old_at">Old data · %1$s</string>
+    <string name="widget_tap_refresh">Tap to refresh</string>
+    <string name="widget_choose">Tap to choose a space</string>
+    <string name="widget_choose_short">Set up</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_favorites_empty">Mark favourites in the app and they will show up here</string>
+
+    <string name="config_title">Choose a space</string>
+    <string name="config_cancel">Cancel</string>
+    <string name="config_search">Search spaces</string>
+    <string name="config_favorites">Favourites</string>
+    <string name="config_all">All spaces</string>
+    <string name="config_selected">Currently shown</string>
+    <string name="config_no_match">No spaces match your search.</string>
+    <string name="config_loading">Loading spaces…</string>
+    <string name="config_sync_failed">Couldn’t update the list. Showing what was saved.</string>
+    <string name="config_error">The widget could not be set up</string>
+
+    <string name="notification_channel">Space status updates</string>
+    <string name="notification_open">%1$s is now open</string>
+    <string name="notification_closed">%1$s is now closed</string>
+
+    <string name="settings_check_title">Notification checks</string>
+    <string name="settings_check_description">How often the spaces with a bell are checked. Widgets don’t use this: they update when you use your phone.</string>
+
+    <string name="preview_space">Your hackerspace</string>
+    <string name="preview_other_space">Another space</string>
+    <string name="preview_status_line">Open · 18:30</string>
+    <string name="preview_status_line_closed">Closed · 18:30</string>
+</resources>

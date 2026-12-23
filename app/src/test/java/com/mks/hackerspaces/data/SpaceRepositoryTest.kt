@@ -96,6 +96,15 @@ class SpaceRepositoryTest {
     }
 
     @Test
+    fun `a failed query counts as an attempt, also after a restart`() = runBlocking {
+        val repository = repository()
+        assertNull(repository.lastAttempt(A))
+        repository.refresh(A)
+        now += MINUTE
+        assertEquals(NOW, repository().lastAttempt(A))
+    }
+
+    @Test
     fun `first run with nothing at all reports the error`() = runBlocking {
         val repository = repository()
         repository.sync()

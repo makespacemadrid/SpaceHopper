@@ -8,6 +8,8 @@
     android:targetCellHeight="1"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
+    android:previewImage="@drawable/widget_preview_icon_image"
+    android:previewLayout="@layout/widget_preview_icon"
     android:widgetCategory="home_screen"
     android:widgetFeatures="reconfigurable"
     android:configure="com.mks.hackerspaces.SpaceWidgetConfigurationActivity" />

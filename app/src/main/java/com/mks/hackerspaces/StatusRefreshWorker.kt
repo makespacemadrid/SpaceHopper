@@ -6,22 +6,18 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.mks.hackerspaces.SpaceWidgets.removeLegacy
 import com.mks.hackerspaces.data.AppData
-import com.mks.hackerspaces.data.SpaceRepository
 import com.mks.hackerspaces.data.local.statusDataStore
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.data.model.SpaceStatus
@@ -30,100 +26,89 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import com.mks.hackerspaces.SpaceWidgets.clearSpaceData
 
 /**
- * Single background job that fetches the status of every space shown in a widget or watched
- * for notifications, then pushes the results into the widgets' Glance state.
+ * The only background job: asks the spaces that matter right now for their status, stores it in
+ * the repository (which the widgets read) and notifies about watched spaces that changed.
  *
- * With [KEY_APP_WIDGET_ID] set only that widget is refreshed (user tap / configuration).
+ * - [KEY_APP_WIDGET_ID]: only that widget (user tap, configuration).
+ * - [KEY_CHECK_WATCHED]: also the watched spaces (periodic notification job).
+ * - [KEY_MAX_AGE]: spaces with data this recent are not asked again.
  */
 class StatusRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val context = applicationContext
         val data = AppData.get(context)
-        val repo = data.repository
-        val glanceManager = GlanceAppWidgetManager(context)
         val onlyWidget = inputData.getInt(KEY_APP_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        val fullRun = onlyWidget == AppWidgetManager.INVALID_APPWIDGET_ID
+        val maxAge = inputData.getLong(KEY_MAX_AGE, -1L).takeIf { it >= 0 }
 
         val widgets = SpaceWidgets.placed(context)
-            .filter { (_, id) -> fullRun || glanceManager.getAppWidgetId(id) == onlyWidget }
-            .map { (widget, id) -> Triple(widget, id, SpaceWidgets.readState(context, id).url) }
+            .filter { onlyWidget == AppWidgetManager.INVALID_APPWIDGET_ID || it.appWidgetId == onlyWidget }
+        val shown = SpaceWidgets.shownSpaces(context, widgets)
+        val watched =
+            if (data.settings.notificationsEnabled.first()) data.settings.notificationSpaces.first() else emptySet()
+        val urls = if (inputData.getBoolean(KEY_CHECK_WATCHED, false)) shown + watched else shown
 
-        val watched = if (fullRun && data.settings.notificationsEnabled.first()) data.settings.notificationSpaces.first() else emptySet()
-        val urls = widgets.mapNotNull { it.third }.toSet() + watched
-        if (urls.isEmpty() && widgets.isEmpty()) return Result.success()
-
-        val unsafe = data.settings.unsafeSsl.first()
-        val spaces: Map<String, Space?> = coroutineScope {
-            urls.map { url -> async { url to fetch(repo, url) } }.awaitAll().toMap()
-        }
-        val icons: Map<String, String?> = coroutineScope {
-            widgets.mapNotNull { (_, _, url) -> spaces[url]?.currentIconUrl }
-                .distinct()
-                .map { iconUrl -> async { iconUrl to fetchIcon(iconUrl, unsafe) } }
-                .awaitAll()
-                .toMap()
-        }
-
-        val now = System.currentTimeMillis()
-        for ((widget, glanceId, url) in widgets) {
-            updateAppWidgetState(context, glanceId) { prefs ->
-                prefs.remove(WidgetStateKeys.LOADING_SINCE)
-                // Skip if the widget was reconfigured while we were fetching
-                if (url == null || prefs[WidgetStateKeys.SPACE_URL] != url) return@updateAppWidgetState
-                val space = spaces[url]
-                if (space == null) {
-                    // Keep the last known status, just flag it as stale
-                    prefs[WidgetStateKeys.ERROR] = true
-                    return@updateAppWidgetState
-                }
-                prefs.clearSpaceData()
-                prefs[WidgetStateKeys.NAME] = space.name
-                prefs[WidgetStateKeys.STATUS] = space.status.name
-                space.data?.state?.lastChange?.let { prefs[WidgetStateKeys.LAST_CHANGE] = it * 1000 }
-                prefs[WidgetStateKeys.UPDATED_AT] = now
-                space.currentIconUrl?.let { icons[it] }?.let { prefs[WidgetStateKeys.ICON_PATH] = it }
+        try {
+            SpaceWidgets.log("Refreshing ${urls.size} spaces for ${widgets.size} widgets")
+            val spaces: Map<String, Space?> = coroutineScope {
+                urls.map { url -> async { url to fetch(url, maxAge) } }.awaitAll().toMap()
             }
-            widget.update(context, glanceId)
+            downloadIcons(widgets.mapNotNull { widget -> widget.url?.let { spaces[it] } })
+
+            val watchedResults = spaces.filterKeys { it in watched }
+            if (watchedResults.isNotEmpty()) StatusNotifier.notifyChanges(context, watchedResults)
+
+            if (widgets.isNotEmpty() && spaces.values.any { it == null } && !SpaceWidgets.isOnline(context)) {
+                SpaceWidgets.retryWhenOnline(context)
+            }
+            SpaceWidgets.log("Refreshed: ${spaces.values.count { it != null }} ok, ${spaces.values.count { it == null }} failed")
+        } finally {
+            for (widget in widgets) {
+                updateAppWidgetState(context, widget.glanceId) { prefs ->
+                    prefs.remove(WidgetStateKeys.LOADING_SINCE)
+                    prefs.removeLegacy()
+                }
+            }
         }
-
-        if (spaces.values.any { it == null } && !isOnline(context)) SpaceWidgets.retryWhenOnline(context)
-
-        if (watched.isNotEmpty()) StatusNotifier.notifyChanges(context, watched.associateWith { spaces[it] })
-
-        // Make sure periodic refreshes keep happening once a widget exists (e.g. after a restore)
+        SpaceWidgets.updateAll(context)
+        // Starts the wait for the next refresh, whether this one worked or not
         SpaceWidgets.schedulePeriodic(context)
         return Result.success()
     }
 
-    private fun isOnline(context: Context): Boolean {
-        val cm = context.getSystemService(ConnectivityManager::class.java)
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    }
+    private suspend fun fetch(url: String, maxAgeMs: Long?): Space? =
+        AppData.get(applicationContext).repository.refresh(url, maxAgeMs)
+            .onFailure { SpaceWidgets.logError("Could not fetch $url", it) }
+            .getOrNull()
 
-    private suspend fun fetch(repo: SpaceRepository, url: String): Space? = repo.refresh(url)
-        .onFailure { SpaceWidgets.logError("Could not fetch $url", it) }
-        .getOrNull()
-
-    private suspend fun fetchIcon(iconUrl: String, unsafe: Boolean): String? = try {
-        WidgetIcons.get(applicationContext, iconUrl, unsafe)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        SpaceWidgets.logError("Could not store icon $iconUrl", e)
-        null
+    private suspend fun downloadIcons(spaces: List<Space>) {
+        val unsafe = AppData.get(applicationContext).settings.unsafeSsl.first()
+        coroutineScope {
+            spaces.mapNotNull { it.iconUrl }.distinct().map { iconUrl ->
+                async {
+                    try {
+                        WidgetIcons.download(applicationContext, iconUrl, unsafe)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        SpaceWidgets.logError("Could not store icon $iconUrl", e)
+                    }
+                }
+            }.awaitAll()
+        }
     }
 
     companion object {
         const val KEY_APP_WIDGET_ID = "app_widget_id"
+        const val KEY_CHECK_WATCHED = "check_watched"
+        const val KEY_MAX_AGE = "max_age"
     }
 }
 
-private val Space.currentIconUrl: String?
+/** The image the space itself publishes for its current status. */
+internal val Space.iconUrl: String?
     get() = when (status) {
         SpaceStatus.OPEN -> data?.state?.icon?.open
         SpaceStatus.CLOSED -> data?.state?.icon?.closed
@@ -140,40 +125,47 @@ object StatusNotifier {
             val previous = context.statusDataStore.data.first()[key]
             val current = if (status == SpaceStatus.OPEN) "open" else "closed"
             if (previous != null && previous != current) {
-                show(context, space.name, status, url.hashCode())
+                show(context, url, space.name, status)
             }
             context.statusDataStore.edit { it[key] = current }
         }
     }
 
-    private fun show(context: Context, spaceName: String, status: SpaceStatus, notificationId: Int) {
+    private fun show(context: Context, url: String, spaceName: String, status: SpaceStatus) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Space status updates", NotificationManager.IMPORTANCE_DEFAULT)
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.notification_channel),
+                NotificationManager.IMPORTANCE_DEFAULT
+            )
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
-        val openApp = PendingIntent.getActivity(
+        val openSpace = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            SpaceWidgets.openIntent(context, url),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val text = if (status == SpaceStatus.OPEN) "$spaceName is now open" else "$spaceName is now closed"
+        val text = context.getString(
+            if (status == SpaceStatus.OPEN) R.string.notification_open else R.string.notification_closed,
+            spaceName
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(spaceName)
             .setContentText(text)
-            .setContentIntent(openApp)
+            .setContentIntent(openSpace)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .build()
 
         try {
-            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            NotificationManagerCompat.from(context).notify(url.hashCode(), notification)
         } catch (e: SecurityException) {
             // Permission revoked between the check and the call
         }

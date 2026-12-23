@@ -39,8 +39,8 @@ fun SettingsScreen(viewModel: SpaceViewModel) {
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text("Background refresh", style = MaterialTheme.typography.titleMedium)
-        Text("How often widgets and notifications check the spaces.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_check_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_check_description), style = MaterialTheme.typography.bodySmall)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
