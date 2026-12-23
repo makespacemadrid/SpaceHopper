@@ -26,5 +26,5 @@ Los tests son de JVM, sin emulador. La máquina es compartida: un build cada vez
 - Nombre completo de las clases que Android, Glance o WorkManager guardan fuera de la app:
   `MainActivity`, `SpaceWidgetReceiver`, `SpaceWidgetMinimalReceiver`,
   `SpaceWidgetConfigurationActivity`, `WidgetPinnedReceiver`, `SpaceWidget`,
-  `SpaceWidgetMinimal`, `RefreshSpaceWidgetAction`, `StatusRefreshWorker`. Están en el paquete
-  raíz y ahí se quedan.
+  `SpaceWidgetMinimal`, `FavoritesWidgetReceiver`, `FavoritesWidget`, `RefreshSpaceWidgetAction`,
+  `StatusRefreshWorker`, `BackgroundReceiver`. Están en el paquete raíz y ahí se quedan.

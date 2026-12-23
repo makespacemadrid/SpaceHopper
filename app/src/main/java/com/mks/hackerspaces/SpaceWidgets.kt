@@ -206,9 +206,16 @@ object SpaceWidgets {
             .enqueueUniqueWork("$ONE_TIME_WORK-$appWidgetId", ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** Refreshes the widgets on the system's initiative. A run already queued is enough. */
+    /**
+     * Refreshes the widgets on the system's initiative. It waits for the network instead of
+     * failing: with the screen off, Doze may cut it off from the app even though the alarm was
+     * delivered, and the job then runs as soon as the phone is used. A run already queued is enough.
+     */
     fun refreshWidgets(context: Context, maxAgeMs: Long? = null) {
-        val request = oneTimeRequest(StatusRefreshWorker.KEY_MAX_AGE to (maxAgeMs ?: -1L))
+        val request = oneTimeRequest(
+            StatusRefreshWorker.KEY_MAX_AGE to (maxAgeMs ?: -1L),
+            constraints = connected(),
+        )
         WorkManager.getInstance(context).enqueueUniqueWork(AUTO_WORK, ExistingWorkPolicy.KEEP, request)
     }
 
@@ -221,8 +228,12 @@ object SpaceWidgets {
         }
     }
 
-    private fun oneTimeRequest(vararg input: Pair<String, Any>) = OneTimeWorkRequestBuilder<StatusRefreshWorker>()
+    private fun oneTimeRequest(
+        vararg input: Pair<String, Any>,
+        constraints: Constraints = Constraints.NONE,
+    ) = OneTimeWorkRequestBuilder<StatusRefreshWorker>()
         .setInputData(workDataOf(*input))
+        .setConstraints(constraints)
         .apply {
             // Before Android 12 expedited work needs a foreground notification
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

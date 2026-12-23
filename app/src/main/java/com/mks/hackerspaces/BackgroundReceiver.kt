@@ -25,7 +25,11 @@ class BackgroundReceiver : BroadcastReceiver() {
                 // Alarms don't survive a reboot; this also arms the next one after each firing
                 SpaceWidgets.schedulePeriodic(app)
                 when (action) {
-                    ACTION_ALARM -> if (SpaceWidgets.hasWidgets(app)) SpaceWidgets.refreshWidgets(app)
+                    ACTION_ALARM -> if (SpaceWidgets.hasWidgets(app)) {
+                        // So that data which has grown old says so even if the refresh has to wait
+                        SpaceWidgets.updateAll(app)
+                        SpaceWidgets.refreshWidgets(app)
+                    }
                     ACTION_WIDGETS_UPDATED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                         SpaceWidgets.updateAll(app)
                         SpaceWidgets.refreshWidgetsIfOld(app)

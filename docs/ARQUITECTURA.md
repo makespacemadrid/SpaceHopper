@@ -4,7 +4,7 @@
 
 | Paquete | Contenido |
 |---|---|
-| raíz | Puntos de entrada registrados por nombre: actividad, widgets, receivers, worker |
+| raíz | Puntos de entrada registrados por nombre (actividad, widgets, receivers, worker) y el código de los widgets |
 | `data` | Repositorio, parser SpaceAPI, reglas de fusión, `AppData` (instancias del proceso) |
 | `data.model` | `SpaceApi` (documento publicado) y `Space` (lo que la app sabe de un espacio) |
 | `data.remote` | Agregador, directorio, endpoints de los espacios, clientes HTTP |
@@ -40,9 +40,34 @@ observan (`repository.spaces`, `repository.directory`). El detalle sigue ese mis
 | Se añade un favorito | no | ese, si su dato tiene más de 3 min |
 | Abrir el detalle | no | si su dato tiene más de 1 min |
 | Botón de refrescar | siempre | todos los favoritos (desde «My Spaces») |
-| Worker (widgets y avisos) | no | siempre |
+| Alarma de widgets | no | los espacios que muestran los widgets |
+| Trabajo de avisos | no | los vigilados y los que muestran los widgets |
+| `onUpdate`, arranque, actualización, abrir la app | no | los de los widgets, si llevan más de 10 min sin intentarse |
+| Tocar el botón (o el icono) de un widget | no | los de ese widget |
 
 El motivo, en [ADR-0001](DECISIONS/0001-agregado-y-endpoints.md).
+
+## Widgets y segundo plano
+
+```mermaid
+flowchart LR
+  AL["alarma sin despertar<br/>(solo con widgets)"] --> BR[BackgroundReceiver]
+  SYS["arranque, actualización,<br/>onUpdate, widget quitado"] --> BR
+  BR --> WK[StatusRefreshWorker]
+  P["trabajo periódico<br/>(solo con avisos)"] --> WK
+  WK --> R[SpaceRepository]
+  R --> W["widgets: tarjeta, icono, favoritos"]
+  WK --> N[Notificaciones]
+```
+
+- Un widget guarda solo qué espacio muestra (`space_widget_url`); el nombre de reserva y la marca
+  «actualizando» son auxiliares. Los datos salen del repositorio, los mismos que ve la app.
+- Mientras la app vive, `SpaceWidgets.followApp` redibuja los widgets cuando cambian los datos o
+  los favoritos, y ajusta lo programado cuando cambian los avisos o el intervalo.
+- Lo que dice un widget se calcula en `WidgetModel.kt` (puro, con tests). La forma distingue el
+  estado sin depender del color: círculo con ✓, cuadrado con ✕, rombo con ?; hueca si el dato es
+  dudoso (más de 30 min o último intento fallido).
+- Qué se programa y por qué: [ADR-0004](DECISIONS/0004-refresco-de-widgets.md).
 
 ## Fusión (`data/Merge.kt`)
 
@@ -108,7 +133,3 @@ arrancar con `-gpu swangle_indirect`: con `swiftshader_indirect` no se dibujan l
 Todo lo publicado por un espacio es de terceros. `ui/detail/SafeLinks.kt` solo abre `http(s)`,
 `mailto` (sin parámetros), `tel` (sin `*` ni `#`), `geo` y los de chat `xmpp`, `irc(s)` y
 `matrix`; las imágenes solo se descargan por `http(s)`.
-
-## Pendiente para fases siguientes
-
-- Los widgets siguen con su propio estado y su refresco periódico; no leen la instantánea.
