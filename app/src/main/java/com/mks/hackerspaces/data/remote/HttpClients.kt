@@ -1,36 +1,22 @@
-package com.mks.hackerspaces
+package com.mks.hackerspaces.data.remote
 
 import android.content.Context
 import coil3.ImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.svg.SvgDecoder
-import com.google.gson.JsonElement
 import okhttp3.OkHttpClient
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
-import retrofit2.http.GET
-import retrofit2.http.Url
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
-interface SpaceApiService {
-    @GET("https://directory.spaceapi.io/")
-    suspend fun getDirectory(): Map<String, String>
-
-    @GET
-    suspend fun getSpace(@Url url: String): JsonElement
-}
-
 /**
  * Process-wide network singletons. One safe and one "trust everything" variant are kept so
  * toggling the setting never requires rebuilding connection pools for the other one.
  */
-object RetrofitInstance {
+object HttpClients {
     private val clients = HashMap<Boolean, OkHttpClient>()
-    private val apis = HashMap<Boolean, SpaceApiService>()
     private val imageLoaders = HashMap<Boolean, ImageLoader>()
 
     private fun createClient(unsafe: Boolean): OkHttpClient {
@@ -55,24 +41,14 @@ object RetrofitInstance {
     }
 
     @Synchronized
-    fun getClient(unsafe: Boolean): OkHttpClient = clients.getOrPut(unsafe) { createClient(unsafe) }
+    fun get(unsafe: Boolean): OkHttpClient = clients.getOrPut(unsafe) { createClient(unsafe) }
 
     @Synchronized
-    fun getApi(unsafe: Boolean): SpaceApiService = apis.getOrPut(unsafe) {
-        Retrofit.Builder()
-            .baseUrl("https://directory.spaceapi.io/")
-            .client(getClient(unsafe))
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(SpaceApiService::class.java)
-    }
-
-    @Synchronized
-    fun getImageLoader(context: Context, unsafe: Boolean): ImageLoader = imageLoaders.getOrPut(unsafe) {
+    fun imageLoader(context: Context, unsafe: Boolean): ImageLoader = imageLoaders.getOrPut(unsafe) {
         ImageLoader.Builder(context.applicationContext)
             .components {
                 add(SvgDecoder.Factory())
-                add(OkHttpNetworkFetcherFactory(callFactory = { getClient(unsafe) }))
+                add(OkHttpNetworkFetcherFactory(callFactory = { get(unsafe) }))
             }
             .build()
     }

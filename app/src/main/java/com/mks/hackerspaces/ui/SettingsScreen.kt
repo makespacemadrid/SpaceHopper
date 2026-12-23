@@ -1,4 +1,4 @@
-package com.mks.hackerspaces
+package com.mks.hackerspaces.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,19 +15,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.mks.hackerspaces.data.local.Settings
 
 private val REFRESH_OPTIONS = listOf(15L, 30L, 60L, 120L, 240L)
 
 @Composable
 fun SettingsScreen(viewModel: SpaceViewModel) {
     val context = LocalContext.current
-    val refreshInterval by viewModel.refreshInterval.collectAsState(initial = SpaceRepository.DEFAULT_REFRESH_MINUTES)
+    val refreshInterval by viewModel.refreshInterval.collectAsState(initial = Settings.DEFAULT_REFRESH_MINUTES)
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState(initial = false)
     val unsafeSsl by viewModel.unsafeSsl.collectAsState(initial = false)
-    val maxSpaces by viewModel.maxSpaces.collectAsState(initial = 200)
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.updateNotificationsEnabled(granted)
@@ -51,7 +49,7 @@ fun SettingsScreen(viewModel: SpaceViewModel) {
         ) {
             REFRESH_OPTIONS.forEach { minutes ->
                 FilterChip(
-                    selected = refreshInterval.coerceAtLeast(SpaceRepository.MIN_REFRESH_MINUTES) == minutes,
+                    selected = refreshInterval.coerceAtLeast(Settings.MIN_REFRESH_MINUTES) == minutes,
                     onClick = { viewModel.updateRefreshInterval(minutes) },
                     label = { Text(if (minutes < 60) "$minutes min" else "${minutes / 60} h") }
                 )
@@ -82,20 +80,6 @@ fun SettingsScreen(viewModel: SpaceViewModel) {
                 "fails to load: connections to every space will no longer be verified.",
             checked = unsafeSsl,
             onCheckedChange = { viewModel.updateUnsafeSsl(it) }
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text("Max spaces to load on map", style = MaterialTheme.typography.titleMedium)
-        var maxSpacesText by remember(maxSpaces) { mutableStateOf(maxSpaces.toString()) }
-        OutlinedTextField(
-            value = maxSpacesText,
-            onValueChange = { text ->
-                maxSpacesText = text.filter { it.isDigit() }
-                maxSpacesText.toIntOrNull()?.takeIf { it > 0 }?.let { viewModel.updateMaxSpaces(it) }
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
         )
     }
 }

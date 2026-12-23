@@ -1,0 +1,978 @@
+[
+ {
+  "url": "https://leinelab.org/api/spaceapi.json",
+  "valid": true,
+  "lastSeen": 1798047853,
+  "data": {
+   "api_compatibility": [
+    "15"
+   ],
+   "cam": [
+    "https://youtube.com/@railcamhannover"
+   ],
+   "contact": {
+    "email": "someone@example.org",
+    "mastodon": "@someone@example.org",
+    "ml": "someone@example.org",
+    "mumble": "mumble://leineserver.leinelab.org",
+    "phone": "Someone",
+    "sip": "someone@example.org"
+   },
+   "feeds": {
+    "calendar": {
+     "type": "ical",
+     "url": "https://leinelab.org/lib/plugins/davcal/ics.php/dokuwiki-56d0397423f22.ics"
+    },
+    "wiki": {
+     "type": "rss",
+     "url": "https://leinelab.org/feed.php"
+    }
+   },
+   "linked_spaces": [
+    {
+     "endpoint": "https://hannover.ccc.de/spaceapi.json",
+     "website": "https://hannover.ccc.de"
+    }
+   ],
+   "links": [
+    {
+     "name": "Arduino Hannover",
+     "url": "https://arduino-hannover.de"
+    },
+    {
+     "name": "Freifunk Hannover",
+     "url": "https://hannover.freifunk.net"
+    }
+   ],
+   "location": {
+    "address": "Hüttenstraße 22B, 30165 Hannover, Germany",
+    "areas": [
+     {
+      "description": "Our regular room for meetings, hacking, soldering, 3D-printing, textile",
+      "name": "Makerspace",
+      "square_meters": 50
+     },
+     {
+      "description": "Woodworkshop with powertools, CNC and Lasers",
+      "name": "Workshop",
+      "square_meters": 100
+     }
+    ],
+    "country_code": "DE",
+    "hint": "If sign is red, space is locked. If shows rainbow but door is closed, press doorbell stickered with a power outlet.",
+    "lat": 52.3929264595891,
+    "lon": 9.723286628723145,
+    "timezone": "Europe/Berlin"
+   },
+   "logo": "https://leinelab.org/logo.png",
+   "membership_plans": [
+    {
+     "billing_interval": "yearly",
+     "currency": "EUR",
+     "description": "Regular membership with access to the makerspace",
+     "name": "Ordentliche Mitgliedschaft",
+     "value": 120
+    },
+    {
+     "billing_interval": "yearly",
+     "currency": "EUR",
+     "description": "Reduced membership fee (student, unemployed, ...) with access to the makerspace",
+     "name": "Ermäßigte Mitgliedschaft",
+     "value": 30
+    },
+    {
+     "billing_interval": "yearly",
+     "currency": "EUR",
+     "description": "Regular membership including access to workshop",
+     "name": "Ordentliche Mitgliedschaft + Werkstatt",
+     "value": 336
+    },
+    {
+     "billing_interval": "yearly",
+     "currency": "EUR",
+     "description": "Reduced membership including access to workshop",
+     "name": "Ermäßigte Mitgliedschaft + Werkstatt",
+     "value": 120
+    }
+   ],
+   "projects": [
+    "https://github.com/LeineLab",
+    "https://git.leinelab.org/LeineLab-Public"
+   ],
+   "sensors": {
+    "barometer": [
+     {
+      "lastchange": 1798047351.617924,
+      "location": "Makerspace",
+      "name": "Makerspace atmospheric pressure",
+      "unit": "hPa",
+      "value": 1008.7
+     }
+    ],
+    "beverage_supply": [
+     {
+      "description": "Classic club-mate",
+      "lastchange": 1798034101.080383,
+      "location": "Makerspace",
+      "name": "Club-Mate",
+      "unit": "btl",
+      "value": 16
+     },
+     {
+      "description": "Mate with berries",
+      "lastchange": 1798034101.081825,
+      "location": "Makerspace",
+      "name": "Club-Mate Beere",
+      "unit": "btl",
+      "value": 19
+     },
+     {
+      "description": "Mate with a taste of cinnamon, cardamom and star anise",
+      "lastchange": 1798034101.084289,
+      "location": "Makerspace",
+      "name": "Club-Mate Winter",
+      "unit": "btl",
+      "value": 7
+     },
+     {
+      "description": "Apple spritzer",
+      "lastchange": 1798044318.379765,
+      "location": "Makerspace",
+      "name": "Frucade Apfelschorle",
+      "unit": "btl",
+      "value": 15
+     },
+     {
+      "description": "Isotonic lemonade",
+      "lastchange": 1798038305.874672,
+      "location": "Makerspace",
+      "name": "Frucade Sport",
+      "unit": "btl",
+      "value": 41
+     },
+     {
+      "description": "Black currant spritzer",
+      "lastchange": 1798034101.094216,
+      "location": "Makerspace",
+      "name": "Frucade Schwarze Johannisbeere",
+      "unit": "btl",
+      "value": 1
+     },
+     {
+      "description": "Intense mate taste",
+      "lastchange": 1798034101.086973,
+      "location": "Makerspace",
+      "name": "flora Power",
+      "unit": "btl",
+      "value": 15
+     },
+     {
+      "lastchange": 1798034101.107685,
+      "location": "Makerspace",
+      "name": "Premium Cola",
+      "unit": "btl",
+      "value": 24
+     },
+     {
+      "description": "Sugar-free cola",
+      "lastchange": 1798034101.111737,
+      "location": "Makerspace",
+      "name": "Premium Cola zuckerfrei",
+      "unit": "btl",
+      "value": 29
+     },
+     {
+      "description": "Sparkling water",
+      "lastchange": 1798034101.116219,
+      "location": "Makerspace",
+      "name": "Viva Con Agua laut",
+      "unit": "btl",
+      "value": 8
+     },
+     {
+      "description": "Non-alcoholic beer",
+      "lastchange": 1798034101.098657,
+      "location": "Makerspace",
+      "name": "Gilde Free",
+      "unit": "btl",
+      "value": 26
+     },
+     {
+      "description": "Classic club-mate, but sugar-free",
+      "lastchange": 1798034101.08561,
+      "location": "Makerspace",
+      "name": "Club-Mate Zero",
+      "unit": "btl",
+      "value": 18
+     },
+     {
+      "description": "Cola orange mix",
+      "lastchange": 1798034101.113596,
+      "location": "Makerspace",
+      "name": "Spezi",
+      "unit": "btl",
+      "value": 2
+     },
+     {
+      "description": "Lemonade like drink, but with right spinning lactic acid",
+      "lastchange": 1798034101.078999,
+      "location": "Makerspace",
+      "name": "Chabeso",
+      "unit": "btl",
+      "value": 0
+     },
+     {
+      "description": "Lemonade with Orange",
+      "lastchange": 1798034101.106223,
+      "location": "Makerspace",
+      "name": "Libella Orange Zero",
+      "unit": "btl",
+      "value": 0
+     },
+     {
+      "description": "Lemonade with Grapefruit",
+      "lastchange": 1798038305.877093,
+      "location": "Makerspace",
+      "name": "Libella Grapefruit Zero",
+      "unit": "btl",
+      "value": 0
+     }
+    ],
+    "carbondioxide": [
+     {
+      "lastchange": 1798047850.555195,
+      "location": "Makerspace",
+      "name": "Makerspace CO2 value",
+      "unit": "ppm",
+      "value": 1034
+     }
+    ],
+    "door_locked": [
+     {
+      "description": "Door facing the indoor spaces, access to other projects",
+      "lastchange": 1798044970.138689,
+      "location": "Makerspace",
+      "name": "Makerspace inner door",
+      "value": false
+     },
+     {
+      "description": "Door below our rainbow sign, accessible from the outside",
+      "lastchange": 1798045113.444123,
+      "location": "Makerspace",
+      "name": "Makerspace outer door",
+      "value": false
+     },
+     {
+      "description": "Access to workshop is restricted, door handle won't open.",
+      "lastchange": 1798043627.019798,
+      "location": "Workshop",
+      "name": "Workshop",
+      "value": true
+     }
+    ],
+    "humidity": [
+     {
+      "lastchange": 1798047351.575566,
+      "location": "Makerspace",
+      "name": "Makerspace humidity",
+      "unit": "%",
+      "value": 46.77
+     },
+     {
+      "lastchange": 1798046470.858544,
+      "location": "Workshop",
+      "name": "Workshop humidity",
+      "unit": "%",
+      "value": 57.75
+     }
+    ],
+    "people_now_present": [
+     {
+      "description": "Rough estimation based on thermal imaging entry/exit detection. May have errors due to person being too cold to detect or air being to warm to distinguish. Might not be helpful at all.",
+      "lastchange": 1798046853.613826,
+      "location": "Makerspace",
+      "name": "People present",
+      "value": 0
+     }
+    ],
+    "temperature": [
+     {
+      "description": "Mounted in the textile area",
+      "lastchange": 1798047351.566079,
+      "location": "Makerspace",
+      "name": "Makerspace temperature",
+      "unit": "°C",
+      "value": 21.59
+     },
+     {
+      "description": "Mounted next to our distribution panel",
+      "lastchange": 1798046470.735882,
+      "location": "Workshop",
+      "name": "Workshop temperature",
+      "unit": "°C",
+      "value": 10.61
+     },
+     {
+      "description": "Temperature inside out fridge, sensors for individual bottles are not exposed via spaceapi.",
+      "lastchange": 1798047806.251377,
+      "location": "Fridge",
+      "name": "Fridge temperature",
+      "unit": "°C",
+      "value": 3.875
+     }
+    ],
+    "total_member_count": [
+     {
+      "description": "Members currently in the LeineLab in any membership tier",
+      "lastchange": 1798034074.793477,
+      "location": "LeineLab",
+      "name": "Mitglieder",
+      "value": 131
+     }
+    ]
+   },
+   "space": "LeineLab",
+   "state": {
+    "icon": {
+     "closed": "https://leinelab.org/closed.png",
+     "open": "https://leinelab.org/open.png"
+    },
+    "lastchange": 1798034143.667829,
+    "open": true
+   },
+   "url": "https://leinelab.org"
+  },
+  "validationResult": {
+   "valid": true,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": true,
+   "cors": true,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "15"
+   ]
+  }
+ },
+ {
+  "url": "https://vsza.hu/hacksense/spaceapi_status.json",
+  "valid": true,
+  "lastSeen": 1798047847,
+  "data": {
+   "api": "0.13",
+   "api_compatibility": [
+    "14"
+   ],
+   "contact": {
+    "email": "someone@example.org",
+    "facebook": "https://www.facebook.com/hackerspace.budapest",
+    "irc": "irc://irc.atw-inter.net/hspbp",
+    "jabber": "someone@example.org",
+    "matrix": "#hsbp:matrix.org",
+    "ml": "someone@example.org",
+    "phone": "Someone",
+    "twitter": "@hackerspacebp",
+    "xmpp": "someone@example.org"
+   },
+   "ext_ccc": "chaostreff",
+   "feeds": {
+    "blog": {
+     "type": "rss",
+     "url": "https://hsbp.org/tiki-blogs_rss.php?ver=2"
+    },
+    "calendar": {
+     "type": "rss",
+     "url": "https://hsbp.org/tiki-calendars_rss.php?ver=2"
+    },
+    "wiki": {
+     "type": "rss",
+     "url": "https://hsbp.org/tiki-wiki_rss.php?ver=2"
+    }
+   },
+   "issue_report_channels": [
+    "email"
+   ],
+   "location": {
+    "address": "Bástya u. 12., 1056 Budapest, Hungary",
+    "lat": 47.489167,
+    "lon": 19.059444,
+    "timezone": "Europe/Budapest"
+   },
+   "logo": "https://hsbp.org/img/hack.gif",
+   "projects": [
+    "https://github.com/hsbp",
+    "https://hsbp.org/projects",
+    "https://hsbp.org/hwprojektek"
+   ],
+   "space": "H.A.C.K.",
+   "state": {
+    "lastchange": 1798020818,
+    "open": false
+   },
+   "url": "https://hsbp.org"
+  },
+  "validationResult": {
+   "valid": true,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": true,
+   "cors": true,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "14",
+    "13"
+   ]
+  }
+ },
+ {
+  "url": "http://www.recompile.se/spaceapi",
+  "valid": true,
+  "lastSeen": 1798047853,
+  "data": {
+   "api": "0.13",
+   "cache": {
+    "schedule": "d.01"
+   },
+   "contact": {
+    "email": "someone@example.org",
+    "issue_mail": "someone@example.org",
+    "keymasters": [
+     {
+      "email": "someone@example.org",
+      "name": "Someone"
+     },
+     {
+      "email": "someone@example.org",
+      "name": "Someone",
+      "phone": "Someone"
+     }
+    ],
+    "phone": "Someone"
+   },
+   "issue_report_channels": [
+    "issue_mail"
+   ],
+   "location": {
+    "address": "Lundavägen 12, 212 18 Malmö, Sweden",
+    "lat": 55.6066452,
+    "lon": 13.0258658
+   },
+   "logo": "https://www.recompile.se/logo",
+   "projects": [
+    "https://www.recompile.se/mandos"
+   ],
+   "sensors": {
+    "door_locked": [
+     {
+      "location": "front door",
+      "value": true
+     },
+     {
+      "location": "back door",
+      "value": true
+     }
+    ],
+    "network_connections": [
+     {
+      "type": "cable",
+      "value": 1
+     },
+     {
+      "type": "wifi",
+      "value": 1
+     }
+    ],
+    "total_member_count": [
+     {
+      "value": 2
+     }
+    ]
+   },
+   "space": "Recompile",
+   "state": {
+    "lastchange": 1557628143,
+    "message": "M-Th 17:00-22:30, F 17:00-24:00, Sa 00:00-24:00, Su 00:00-22:30",
+    "open": true,
+    "trigger_person": "Someone"
+   },
+   "url": "https://www.recompile.se/"
+  },
+  "validationResult": {
+   "valid": true,
+   "isHttps": false,
+   "httpsForward": true,
+   "reachable": true,
+   "cors": false,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "13"
+   ]
+  }
+ },
+ {
+  "url": "https://wak-lab.org/spaceapi.json",
+  "valid": true,
+  "lastSeen": 1798047850,
+  "data": {
+   "api_compatibility": [
+    "14",
+    "15"
+   ],
+   "contact": {
+    "codeberg": "https://codeberg.org/WAK-Lab/",
+    "discord": "dc.wak-lab.org",
+    "email": "someone@example.org",
+    "github": "https://github.com/wak-lab-e-v"
+   },
+   "ext_ccc": "chaostreff",
+   "ext_habitat": "chaoszone",
+   "feeds": {
+    "calendar": {
+     "type": "ical",
+     "url": "https://wak-lab.org/events/index.ics"
+    }
+   },
+   "issue_report_channels": [
+    "email"
+   ],
+   "location": {
+    "address": "Georgenstrasse 19a, 99817 Eisenach, Germany",
+    "country_code": "DE",
+    "lat": 50.975353,
+    "lon": 10.317269
+   },
+   "logo": "https://wak-lab.org/images/logo.png",
+   "projects": [
+    "https://wak-lab.org/projekte/"
+   ],
+   "space": "WAK-Lab",
+   "state": {
+    "icon": {
+     "closed": "https://wak-lab.org/close.png",
+     "open": "https://wak-lab.org/open.png"
+    },
+    "open": false
+   },
+   "url": "https://wak-lab.org"
+  },
+  "validationResult": {
+   "valid": true,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": true,
+   "cors": true,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "14",
+    "15"
+   ]
+  }
+ },
+ {
+  "url": "https://luxeria.ch/spaceapi.json",
+  "valid": true,
+  "lastSeen": 1798047846,
+  "data": {
+   "api_compatibility": [
+    "15"
+   ],
+   "contact": {
+    "email": "someone@example.org",
+    "irc": "irc://irc.libera.chat/luxeria",
+    "telegram": "https://t.me/luxeria_irc",
+    "twitter": "@LuXeria_Luzern"
+   },
+   "feeds": {
+    "blog": {
+     "type": "rss",
+     "url": "https://luxeria.ch/feed.xml"
+    },
+    "wiki": {
+     "type": "rss",
+     "url": "https://wiki.luxeria.ch/feed.php"
+    }
+   },
+   "issue_report_channels": [
+    "email"
+   ],
+   "links": [
+    {
+     "description": "Our Jitsi room used for weekly meetings",
+     "name": "Jitsi",
+     "url": "https://meet.luxeria.ch/LuxeriaTreffen"
+    }
+   ],
+   "location": {
+    "address": "LABOR Luzern, Degenstrasse 3, 6010 Kriens",
+    "lat": 47.03599,
+    "lon": 8.277263
+   },
+   "logo": "https://luxeria.ch/img/luxeria.png",
+   "projects": [
+    "https://wiki.luxeria.ch/",
+    "https://github.com/luxeria"
+   ],
+   "space": "LuXeria",
+   "state": {
+    "message": "The weekly meeting takes place every Wednesday from approx. 20:00 in the following Jitsi meeting room: https://meet.luxeria.ch/LuxeriaTreffen"
+   },
+   "url": "https://luxeria.ch/"
+  },
+  "validationResult": {
+   "valid": true,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": true,
+   "cors": true,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "15"
+   ]
+  }
+ },
+ {
+  "url": "https://spaceapi.c3re.de/",
+  "valid": true,
+  "lastSeen": 1798047849,
+  "data": {
+   "api_compatibility": [
+    "15"
+   ],
+   "contact": {
+    "email": "someone@example.org",
+    "issue_mail": "someone@example.org",
+    "mastodon": "@someone@example.org",
+    "matrix": "#hackerhuette:matrix.c3re.de",
+    "phone": "Someone"
+   },
+   "feeds": {
+    "wiki": {
+     "url": "https://wiki.c3re.de/"
+    }
+   },
+   "issue_report_channels": [
+    "email"
+   ],
+   "location": {
+    "address": "Westcharweg 101, 45659 Recklinghausen",
+    "lat": 51.62435592244,
+    "lon": 7.1690101828426,
+    "timezone": "Europe/Berlin"
+   },
+   "logo": "https://c3re.de/img/c3re.png",
+   "power_consumption": [
+    {
+     "location": "Hütte",
+     "unit": "W",
+     "value": 2908.88
+    }
+   ],
+   "power_generation": [
+    {
+     "location": "Hütte",
+     "unit": "W",
+     "value": 0
+    }
+   ],
+   "projects": [
+    "https://github.com/c3re"
+   ],
+   "sensors": {
+    "temperature": [
+     {
+      "location": "Clubraum",
+      "unit": "°C",
+      "value": 18.9
+     },
+     {
+      "location": "Werkstatt",
+      "unit": "°C",
+      "value": 12.6
+     }
+    ]
+   },
+   "space": "c3RE e.V. - Chaostreff Recklinghausen",
+   "state": {
+    "icon": {
+     "closed": "https://c3re.de/doorstatus/closed.png",
+     "open": "https://c3re.de/doorstatus/open.png"
+    },
+    "lastchange": 1798034877,
+    "message": "open for public",
+    "open": true
+   },
+   "url": "https://c3re.de"
+  },
+  "validationResult": {
+   "valid": true,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": true,
+   "cors": true,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "15"
+   ]
+  }
+ },
+ {
+  "url": "https://hub.57north.org.uk/spaceapi",
+  "valid": false,
+  "lastSeen": 1798047852,
+  "data": {
+   "api": "0.13",
+   "contact": {
+    "irc": "irc://irc.libera.chat/#57N",
+    "issue_mail": "someone@example.org",
+    "ml": "someone@example.org",
+    "phone": "Someone",
+    "phone_de": "Someone",
+    "phone_gb_local": "Someone",
+    "sip": "someone@example.org",
+    "twitter": "@57NorthHacklab"
+   },
+   "events": [
+    {
+     "extra": null,
+     "name": "ormiret",
+     "timestamp": 1398030644,
+     "type": "testing"
+    },
+    {
+     "extra": null,
+     "name": "ormiret",
+     "timestamp": 1398025794,
+     "type": "tried to unlock the door. It didn't work."
+    },
+    {
+     "extra": "",
+     "name": "ormiret",
+     "timestamp": 1398025021,
+     "type": "tested event storage"
+    }
+   ],
+   "feeds": {
+    "calendar": {
+     "type": "ical",
+     "url": "http://opentechcalendar.co.uk/api1/group/151/events.ical"
+    }
+   },
+   "issue_report_channels": [
+    "issue_mail"
+   ],
+   "location": {
+    "address": "57North Hacklab, c/o Aberdeen Action on Disability, Suite H, Kettock Lodge, Innovation Park, Campus Two, Bridge of Don, Aberdeen AB22 8GU",
+    "lat": 57.17947,
+    "lon": -2.110614
+   },
+   "logo": "https://57north.org.uk/wiki_logo.png",
+   "sensors": {
+    "total_member_count": [
+     {
+      "location": "November 2026",
+      "value": 1
+     },
+     {
+      "location": "October 2026",
+      "value": 13
+     },
+     {
+      "location": "September 2026",
+      "value": 16
+     }
+    ]
+   },
+   "space": "57North Hacklab",
+   "state": {
+    "icon": {
+     "closed": "https://57north.org.uk/57_North_CLL_closed.png",
+     "open": "https://57north.org.uk/57_North_CLL_open.png"
+    },
+    "lastchange": 1797979535,
+    "message": "I don't want to interrupt, but did you hear about my weapons-grade plutonium?",
+    "open": false,
+    "trigger_person": "Someone"
+   },
+   "url": "https://57north.org.uk/"
+  },
+  "validationResult": {
+   "valid": false,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": true,
+   "cors": true,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "13"
+   ]
+  }
+ },
+ {
+  "url": "https://apollo.open-resource.org/status.php",
+  "valid": true,
+  "lastSeen": 1798047852,
+  "data": {
+   "address": "",
+   "api": "0.12",
+   "contact": {
+    "irc": "irc://irc.freenode.net/apollo",
+    "ml": "someone@example.org-resource.org"
+   },
+   "feeds": [
+    {
+     "name": "blog",
+     "type": "application/rss+xml",
+     "url": "https://apollo.open-resource.org/mission:log:feed"
+    }
+   ],
+   "icon": {
+    "closed": "https://apollo.open-resource.org/images/icons/apollo-spaceapi-closed.png",
+    "open": "https://apollo.open-resource.org/images/icons/apollo-spaceapi-open.png"
+   },
+   "lastchange": 1320586506,
+   "lat": 48.11219,
+   "logo": "https://apollo.open-resource.org/lib/tpl/apollo/images/apollo-logo.png",
+   "lon": 11.70218,
+   "open": false,
+   "space": "Apollo-NG",
+   "url": "https://apollo.open-resource.org"
+  },
+  "validationResult": {
+   "valid": true,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": true,
+   "cors": true,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "12"
+   ]
+  }
+ },
+ {
+  "url": "https://doorothy.htu.tugraz.at/doorothy/elab/status.spaceapi",
+  "valid": false,
+  "lastSeen": 1798047845,
+  "validationResult": {
+   "valid": false,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": false,
+   "cors": false,
+   "contentType": false,
+   "certValid": false,
+   "checkedVersions": null
+  }
+ },
+ {
+  "url": "https://status.lhc.net.br/",
+  "valid": false,
+  "lastSeen": 1798047849,
+  "data": {
+   "api": "0.13",
+   "cache": {
+    "schedule": "m.30"
+   },
+   "contact": {
+    "email": "someone@example.org"
+   },
+   "feeds": {
+    "calendar": {
+     "type": "ical",
+     "url": "https://eventos.lhc.net.br/feed/ics?show_recurrent=true"
+    },
+    "wiki": {
+     "type": "rss",
+     "url": "https://discourse.lhc.net.br/latest.rss"
+    }
+   },
+   "issue_report_channels": [
+    "email"
+   ],
+   "location": {
+    "address": "Rua Araribóia, 121 / Campinas - SP / Brazil",
+    "lat": -22.9178033,
+    "lon": -47.0524533
+   },
+   "logo": "https://lhc.net.br/lhc.png",
+   "sensors": {
+    "temperature": [
+     {
+      "location": "Laboratório Hacker de Campinas",
+      "name": "Minecraft",
+      "value": 0
+     },
+     {
+      "location": "Laboratório Hacker de Campinas",
+      "name": "Dispositivos no Wifi",
+      "value": 0
+     }
+    ]
+   },
+   "space": "Laboratório Hacker de Campinas",
+   "state": {
+    "icon": {
+     "closed": "https://i.imgur.com/pW5sPkj.jpeg",
+     "open": "https://i.imgur.com/0T6zFwK.jpeg"
+    },
+    "lastchange": 1797979216.225645,
+    "open": false
+   },
+   "url": "https://lhc.net.br"
+  },
+  "validationResult": {
+   "valid": false,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": true,
+   "cors": true,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "13"
+   ]
+  }
+ },
+ {
+  "url": "https://spaceapi.ccc-p.org/",
+  "valid": true,
+  "lastSeen": 1798047847,
+  "data": {
+   "space": "Chaostreff Potsdam (CCCP)",
+   "sensors": {
+    "power_generation": [
+     {
+      "description": "Solar Panel at hausZwei, see also on OpenSenseMap: https://opensensemap.org/explore/63f26d484fbabe0007d105d2",
+      "lastchange": 1798036134,
+      "location": "hausZwei entrance",
+      "name": "Solaranlage Haus2",
+      "unit": "W",
+      "value": 0
+     }
+    ]
+   }
+  },
+  "validationResult": {
+   "valid": true,
+   "isHttps": true,
+   "httpsForward": false,
+   "reachable": true,
+   "cors": true,
+   "contentType": true,
+   "certValid": true,
+   "checkedVersions": [
+    "13",
+    "14",
+    "13"
+   ]
+  }
+ }
+]

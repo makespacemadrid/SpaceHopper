@@ -27,6 +27,10 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.mks.hackerspaces.data.AppData
+import com.mks.hackerspaces.data.local.Settings
+import com.mks.hackerspaces.data.model.SpaceStatus
+import com.mks.hackerspaces.data.remote.HttpClients
 import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
@@ -38,15 +42,6 @@ import kotlinx.coroutines.flow.first
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
-
-enum class SpaceStatus { OPEN, CLOSED, UNKNOWN }
-
-val SpaceApi.status: SpaceStatus
-    get() = when (state?.open) {
-        true -> SpaceStatus.OPEN
-        false -> SpaceStatus.CLOSED
-        null -> SpaceStatus.UNKNOWN
-    }
 
 /**
  * Snapshot of what a widget displays. It lives in the widget's Glance state so it survives
@@ -176,8 +171,8 @@ object SpaceWidgets {
         context: Context,
         policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP
     ) {
-        val minutes = SpaceRepository(context).refreshInterval.first()
-            .coerceAtLeast(SpaceRepository.MIN_REFRESH_MINUTES)
+        val minutes = AppData.get(context).settings.refreshInterval.first()
+            .coerceAtLeast(Settings.MIN_REFRESH_MINUTES)
         val request = PeriodicWorkRequestBuilder<StatusRefreshWorker>(minutes, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
@@ -234,7 +229,7 @@ object WidgetIcons {
             .memoryCachePolicy(CachePolicy.DISABLED)
             .build()
 
-        return when (val result = RetrofitInstance.getImageLoader(context, unsafe).execute(request)) {
+        return when (val result = HttpClients.imageLoader(context, unsafe).execute(request)) {
             is SuccessResult -> {
                 // Keeps the aspect ratio Coil already scaled to
                 val bitmap = result.image.toBitmap()

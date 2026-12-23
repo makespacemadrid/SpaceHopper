@@ -34,7 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import com.mks.hackerspaces.data.AppData
+import com.mks.hackerspaces.ui.SyncBanner
 import com.mks.hackerspaces.ui.theme.HackerSpacesTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -89,38 +91,26 @@ class SpaceWidgetConfigurationActivity : ComponentActivity() {
     }
 }
 
-private sealed interface DirectoryState {
-    data object Loading : DirectoryState
-    data class Loaded(val directory: Map<String, String>) : DirectoryState
-    data object Failed : DirectoryState
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WidgetConfigScreen(onSpaceSelected: (url: String, name: String?) -> Unit) {
     val context = LocalContext.current
-    val repo = remember { SpaceRepository(context) }
-    val favorites by repo.favorites.collectAsState(initial = emptySet())
-    val directoryState by produceState<DirectoryState>(DirectoryState.Loading) {
-        value = try {
-            DirectoryState.Loaded(repo.getDirectory())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            DirectoryState.Failed
-        }
-    }
+    val data = remember { AppData.get(context) }
+    val favorites by data.settings.favorites.collectAsState(initial = emptySet())
+    // Stored spaces show up at once; the sync only brings them up to date
+    val directory by data.repository.directory.collectAsState(initial = null)
+    val sync by data.repository.sync.collectAsState()
+    LaunchedEffect(Unit) { data.repository.sync() }
     var query by rememberSaveable { mutableStateOf("") }
 
-    val directory = (directoryState as? DirectoryState.Loaded)?.directory.orEmpty()
-    val urlToName = remember(directory) { directory.entries.associate { (name, url) -> url to name } }
-    // Favorites first (they work even when the directory can't be loaded), then everything else
+    // Favorites first (they work even when nothing could be loaded), then everything else
     val entries = remember(favorites, directory, query) {
-        val favoriteEntries = favorites.map { url -> Triple(url, urlToName[url], true) }
-        val others = directory.entries
-            .filter { it.value !in favorites }
-            .sortedBy { it.key.lowercase() }
-            .map { (name, url) -> Triple(url, name, false) }
+        val spaces = directory.orEmpty()
+        val byUrl = spaces.associateBy { it.url }
+        val favoriteEntries = favorites.map { url -> Triple(url, byUrl[url]?.name, true) }
+        val others = spaces
+            .filter { it.url !in favorites }
+            .map { Triple(it.url, it.name, false) }
         (favoriteEntries + others).filter { (url, name, _) ->
             query.isBlank() || (name ?: url).contains(query, ignoreCase = true)
         }
@@ -138,6 +128,7 @@ fun WidgetConfigScreen(onSpaceSelected: (url: String, name: String?) -> Unit) {
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true
             )
+            SyncBanner(sync)
 
             when {
                 entries.isNotEmpty() -> LazyColumn {
@@ -162,15 +153,12 @@ fun WidgetConfigScreen(onSpaceSelected: (url: String, name: String?) -> Unit) {
                     }
                 }
 
-                directoryState == DirectoryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                directory == null || sync.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
 
                 else -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        if (directoryState == DirectoryState.Failed) "Couldn't load the SpaceAPI directory. Check your connection."
-                        else "No spaces match your search."
-                    )
+                    Text("No spaces match your search.")
                 }
             }
         }

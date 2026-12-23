@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.app.PendingIntent
 import android.os.Build
+import com.mks.hackerspaces.data.model.Space
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -40,7 +41,7 @@ class WidgetPinnedReceiver : BroadcastReceiver() {
                 AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
 
         /** Asks the launcher to place a widget already showing [space]. */
-        fun requestPin(context: Context, space: SpaceApi, minimal: Boolean): Boolean {
+        fun requestPin(context: Context, space: Space, minimal: Boolean): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !isPinningSupported(context)) return false
             val provider = ComponentName(
                 context,
@@ -48,7 +49,7 @@ class WidgetPinnedReceiver : BroadcastReceiver() {
             )
             val callback = Intent(context, WidgetPinnedReceiver::class.java)
                 .putExtra(EXTRA_SPACE_URL, space.url)
-                .putExtra(EXTRA_SPACE_NAME, space.space)
+                .putExtra(EXTRA_SPACE_NAME, space.name)
             // Mutable: the launcher fills in EXTRA_APPWIDGET_ID
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)

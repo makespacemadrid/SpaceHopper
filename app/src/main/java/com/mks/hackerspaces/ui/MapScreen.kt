@@ -1,6 +1,8 @@
-package com.mks.hackerspaces
+package com.mks.hackerspaces.ui
 
 import android.graphics.drawable.Drawable
+import com.mks.hackerspaces.data.model.Freshness
+import com.mks.hackerspaces.data.model.SpaceStatus
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +37,10 @@ fun MapScreen(viewModel: SpaceViewModel) {
     val context = LocalContext.current
     val spaces by viewModel.spacesWithLocation.collectAsState()
     val mapFilter by viewModel.mapFilter.collectAsState()
+    val sync by viewModel.sync.collectAsState()
+    // One drawable per colour shared by every marker: there are a couple hundred of them
+    val openMarker = remember(context) { createCustomMarker(context, Color.GREEN) }
+    val otherMarker = remember(context) { createCustomMarker(context, Color.GRAY) }
 
     DisposableEffect(Unit) {
         Configuration.getInstance().load(context, context.getSharedPreferences("osmdroid", 0))
@@ -56,39 +62,36 @@ fun MapScreen(viewModel: SpaceViewModel) {
                 mapView.overlays.clear()
                 
                 spaces.forEach { space ->
-                    val lat = space.location?.lat
-                    val lon = space.location?.lon
-                    
+                    val lat = space.data?.location?.lat
+                    val lon = space.data?.location?.lon
+
                     if (lat != null && lon != null) {
                         val marker = Marker(mapView)
                         marker.position = GeoPoint(lat, lon)
-                        marker.title = space.space ?: "Unknown"
-                        
-                        // Create a custom marker icon
-                        val color = if (space.state?.open == true) Color.GREEN else Color.GRAY
-                        val drawable = createCustomMarker(context, color)
-                        marker.icon = drawable
-                        
-                        marker.setOnMarkerClickListener { m, _ ->
-                            viewModel.selectSpace(space)
+                        marker.title = space.name
+                        // Old data doesn't get to claim a space is open
+                        val isOpen = space.status == SpaceStatus.OPEN && space.freshness == Freshness.FRESH
+                        marker.icon = if (isOpen) openMarker else otherMarker
+                        marker.setOnMarkerClickListener { _, _ ->
+                            viewModel.selectSpace(space.url)
                             true
                         }
-                        
                         mapView.overlays.add(marker)
                     }
                 }
-                
+
                 mapView.invalidate()
             }
         )
 
         // Filter chips
-        Row(
+        Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
             FilterChip(
                 selected = mapFilter == MapFilter.MY_SPACES,
                 onClick = { viewModel.setMapFilter(MapFilter.MY_SPACES) },
@@ -100,6 +103,8 @@ fun MapScreen(viewModel: SpaceViewModel) {
                 onClick = { viewModel.setMapFilter(MapFilter.ALL_SPACES) },
                 label = { Text("All Spaces") }
             )
+          }
+          SyncBanner(sync)
         }
     }
 }

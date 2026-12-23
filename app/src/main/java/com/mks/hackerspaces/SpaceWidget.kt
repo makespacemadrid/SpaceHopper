@@ -44,6 +44,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.mks.hackerspaces.data.model.SpaceStatus
 import java.net.URI
 
 class SpaceWidget : GlanceAppWidget() {

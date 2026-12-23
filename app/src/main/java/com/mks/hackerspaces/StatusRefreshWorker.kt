@@ -20,6 +20,11 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.mks.hackerspaces.data.AppData
+import com.mks.hackerspaces.data.SpaceRepository
+import com.mks.hackerspaces.data.local.statusDataStore
+import com.mks.hackerspaces.data.model.Space
+import com.mks.hackerspaces.data.model.SpaceStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -37,7 +42,8 @@ class StatusRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
 
     override suspend fun doWork(): Result {
         val context = applicationContext
-        val repo = SpaceRepository(context)
+        val data = AppData.get(context)
+        val repo = data.repository
         val glanceManager = GlanceAppWidgetManager(context)
         val onlyWidget = inputData.getInt(KEY_APP_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val fullRun = onlyWidget == AppWidgetManager.INVALID_APPWIDGET_ID
@@ -46,12 +52,12 @@ class StatusRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
             .filter { (_, id) -> fullRun || glanceManager.getAppWidgetId(id) == onlyWidget }
             .map { (widget, id) -> Triple(widget, id, SpaceWidgets.readState(context, id).url) }
 
-        val watched = if (fullRun && repo.notificationsEnabled.first()) repo.notificationSpaces.first() else emptySet()
+        val watched = if (fullRun && data.settings.notificationsEnabled.first()) data.settings.notificationSpaces.first() else emptySet()
         val urls = widgets.mapNotNull { it.third }.toSet() + watched
         if (urls.isEmpty() && widgets.isEmpty()) return Result.success()
 
-        val unsafe = repo.isUnsafeSslEnabled()
-        val spaces: Map<String, SpaceApi?> = coroutineScope {
+        val unsafe = data.settings.unsafeSsl.first()
+        val spaces: Map<String, Space?> = coroutineScope {
             urls.map { url -> async { url to fetch(repo, url) } }.awaitAll().toMap()
         }
         val icons: Map<String, String?> = coroutineScope {
@@ -75,9 +81,9 @@ class StatusRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
                     return@updateAppWidgetState
                 }
                 prefs.clearSpaceData()
-                space.space?.let { prefs[WidgetStateKeys.NAME] = it }
+                prefs[WidgetStateKeys.NAME] = space.name
                 prefs[WidgetStateKeys.STATUS] = space.status.name
-                space.state?.lastChange?.let { prefs[WidgetStateKeys.LAST_CHANGE] = it * 1000 }
+                space.data?.state?.lastChange?.let { prefs[WidgetStateKeys.LAST_CHANGE] = it * 1000 }
                 prefs[WidgetStateKeys.UPDATED_AT] = now
                 space.currentIconUrl?.let { icons[it] }?.let { prefs[WidgetStateKeys.ICON_PATH] = it }
             }
@@ -99,14 +105,9 @@ class StatusRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
-    private suspend fun fetch(repo: SpaceRepository, url: String): SpaceApi? = try {
-        repo.getSpace(url, forceRefresh = true)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        SpaceWidgets.logError("Could not fetch $url", e)
-        null
-    }
+    private suspend fun fetch(repo: SpaceRepository, url: String): Space? = repo.refresh(url)
+        .onFailure { SpaceWidgets.logError("Could not fetch $url", it) }
+        .getOrNull()
 
     private suspend fun fetchIcon(iconUrl: String, unsafe: Boolean): String? = try {
         WidgetIcons.get(applicationContext, iconUrl, unsafe)
@@ -122,24 +123,24 @@ class StatusRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
     }
 }
 
-private val SpaceApi.currentIconUrl: String?
+private val Space.currentIconUrl: String?
     get() = when (status) {
-        SpaceStatus.OPEN -> state?.icon?.open
-        SpaceStatus.CLOSED -> state?.icon?.closed
+        SpaceStatus.OPEN -> data?.state?.icon?.open
+        SpaceStatus.CLOSED -> data?.state?.icon?.closed
         SpaceStatus.UNKNOWN -> null
     }
 
 object StatusNotifier {
     private const val CHANNEL_ID = "space_status_channel"
 
-    suspend fun notifyChanges(context: Context, spaces: Map<String, SpaceApi?>) {
+    suspend fun notifyChanges(context: Context, spaces: Map<String, Space?>) {
         for ((url, space) in spaces) {
             val status = space?.status?.takeIf { it != SpaceStatus.UNKNOWN } ?: continue
             val key = stringPreferencesKey("last_status_$url")
             val previous = context.statusDataStore.data.first()[key]
             val current = if (status == SpaceStatus.OPEN) "open" else "closed"
             if (previous != null && previous != current) {
-                show(context, space.space ?: url, status, url.hashCode())
+                show(context, space.name, status, url.hashCode())
             }
             context.statusDataStore.edit { it[key] = current }
         }
