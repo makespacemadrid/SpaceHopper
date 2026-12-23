@@ -5,7 +5,6 @@ import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.ColorFilter
@@ -27,6 +26,8 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
 import androidx.glance.unit.ColorProvider
 import com.mks.hackerspaces.data.model.SpaceStatus
+import com.mks.hackerspaces.ui.theme.DarkStatusColors
+import com.mks.hackerspaces.ui.theme.LightStatusColors
 
 /*
  * Pieces shared by the widgets. Status is never told by colour alone: each one has its own shape
@@ -51,9 +52,9 @@ internal fun statusShape(status: SpaceStatus, doubtful: Boolean): Int = when (st
 }
 
 internal fun statusColor(status: SpaceStatus): ColorProvider = when (status) {
-    SpaceStatus.OPEN -> ColorProvider(day = Color(0xFF1B6E23), night = Color(0xFF8BD88F))
-    SpaceStatus.CLOSED -> ColorProvider(day = Color(0xFFB3261E), night = Color(0xFFFFB4AB))
-    SpaceStatus.UNKNOWN -> ColorProvider(day = Color(0xFF5F6368), night = Color(0xFFC4C7C5))
+    SpaceStatus.OPEN -> ColorProvider(day = LightStatusColors.open.main, night = DarkStatusColors.open.main)
+    SpaceStatus.CLOSED -> ColorProvider(day = LightStatusColors.closed.main, night = DarkStatusColors.closed.main)
+    SpaceStatus.UNKNOWN -> ColorProvider(day = LightStatusColors.unknown.main, night = DarkStatusColors.unknown.main)
 }
 
 @Composable
