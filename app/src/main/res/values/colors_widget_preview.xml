@@ -2,6 +2,6 @@
 <resources>
     <color name="preview_background">#FFF7F2FA</color>
     <color name="preview_text">#FF1D1B20</color>
-    <color name="preview_open">#FF1B6E23</color>
+    <color name="preview_open">#FF12713F</color>
     <color name="preview_closed">#FFB3261E</color>
 </resources>
