@@ -51,6 +51,17 @@ Qué se programa lo decide una función pura (`planBackground`, en `Scheduling.k
 - En Doze o en el cubo de reserva *Rare* el sistema puede retrasar la alarma o negar la red.
 - Con la app cerrada a la fuerza no hay alarmas hasta abrirla.
 
+## Medido (emulador Pixel 6, API 36.1, 2026-12-23)
+
+- Pantalla apagada y sin cargador: la alarma se entregó a los 18–19 min sin esperar al
+  encendido (el emulador no suspende la CPU; un móvil real la retendría).
+- Doze profundo forzado con la alarma vencida: al salir, la alarma llegó en 0,03 s y los widgets
+  estaban actualizados en 0,7 s.
+- Treinta y cinco minutos sin trabajo periódico, y tres sin red con el dato viejo: ningún
+  `onUpdate` de más.
+- Sin probar: el cubo *Rare* (`am set-standby-bucket` no se aplicó: seguía en *Active*) y las
+  capas de fabricante.
+
 ## Toques
 
 - Widget de un espacio: tocar abre su detalle en la app (es la mayor superficie y lo más útil);
