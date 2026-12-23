@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Their Spanish texts arrive with the widgets rework (values-es/strings_widgets.xml) -->
+    <issue id="MissingTranslation">
+        <ignore regexp="widget_(minimal_)?description" />
+    </issue>
+</lint>

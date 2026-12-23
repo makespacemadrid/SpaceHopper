@@ -1,0 +1,341 @@
+package com.mks.hackerspaces.ui.map
+
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.PointF
+import android.graphics.RectF
+import android.os.Bundle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.mks.hackerspaces.ui.MarkerState
+import com.mks.hackerspaces.ui.explore.Coordinates
+import kotlinx.coroutines.delay
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.concat
+import org.maplibre.android.style.expressions.Expression.division
+import org.maplibre.android.style.expressions.Expression.eq
+import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.expressions.Expression.has
+import org.maplibre.android.style.expressions.Expression.literal
+import org.maplibre.android.style.expressions.Expression.not
+import org.maplibre.android.style.expressions.Expression.step
+import org.maplibre.android.style.expressions.Expression.stop
+import org.maplibre.android.style.expressions.Expression.switchCase
+import org.maplibre.android.style.expressions.Expression.toString
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.textAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.textColor
+import org.maplibre.android.style.layers.PropertyFactory.textField
+import org.maplibre.android.style.layers.PropertyFactory.textFont
+import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.textSize
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.Point
+import kotlin.math.hypot
+
+private const val SPACES = "spaces"
+private const val CLUSTERS_LAYER = "space-clusters"
+private const val POINTS_LAYER = "space-points"
+private const val ME = "me"
+
+/** Above this zoom spaces are no longer grouped; what still overlaps there is shown as a list. */
+private const val CLUSTER_MAX_ZOOM = 14
+
+/** How long to wait for the style before saying the map can't be loaded. */
+private const val LOAD_TIMEOUT_MS = 15_000L
+
+/** Lets the screen move the camera. */
+class MapController {
+    internal var map: MapLibreMap? = null
+
+    fun centerOn(position: Coordinates, zoom: Double) {
+        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(position.lat, position.lon), zoom))
+    }
+
+    fun zoomBy(delta: Double) {
+        map?.animateCamera(CameraUpdateFactory.zoomBy(delta))
+    }
+}
+
+/** The last camera, so the map opens where it was left. */
+class CameraStore(context: Context) {
+    private val prefs = context.getSharedPreferences("map_camera", Context.MODE_PRIVATE)
+
+    fun load(): Framing.Camera? = if (!prefs.contains("zoom")) null else Framing.Camera(
+        Double.fromBits(prefs.getLong("lat", 0)),
+        Double.fromBits(prefs.getLong("lon", 0)),
+        Double.fromBits(prefs.getLong("zoom", 0)),
+    )
+
+    fun save(position: CameraPosition) {
+        val target = position.target ?: return
+        prefs.edit {
+            putLong("lat", target.latitude.toBits())
+            putLong("lon", target.longitude.toBits())
+            putLong("zoom", position.zoom.toBits())
+        }
+    }
+}
+
+private fun MapLibreMap.frame(framing: Framing, padding: Int) {
+    when (framing) {
+        is Framing.Camera -> moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(framing.lat, framing.lon), framing.zoom))
+        is Framing.Bounds -> moveCamera(
+            CameraUpdateFactory.newLatLngBounds(
+                LatLngBounds.from(framing.north, framing.east, framing.south, framing.west), padding,
+            )
+        )
+    }
+}
+
+private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float) {
+    MarkerState.entries.forEach { addImage(markerImage(it), markerBitmap(it, palette, density)) }
+    (0..RING_STEPS).forEach { addImage(ringImage(it), ringBitmap(it, palette, density)) }
+    addImage(RING_DIM, ringBitmap(null, palette, density))
+
+    fun sum(property: String) = literal("+")
+    addSource(
+        GeoJsonSource(
+            SPACES, geoJson,
+            GeoJsonOptions()
+                .withCluster(true)
+                .withClusterRadius(48)
+                .withClusterMaxZoom(CLUSTER_MAX_ZOOM)
+                .withClusterProperty(MapProps.OPEN, sum(MapProps.OPEN), get(MapProps.OPEN))
+                .withClusterProperty(MapProps.FRESH, sum(MapProps.FRESH), get(MapProps.FRESH)),
+        )
+    )
+
+    // Share of open spaces rounded to the ring's steps; never empty or full unless it really is
+    val share = division(get(MapProps.OPEN), get("point_count"))
+    val stops = buildList {
+        add(stop(0.0001, ringImage(1)))
+        (2 until RING_STEPS).forEach { add(stop((it - 0.5) / RING_STEPS, ringImage(it))) }
+        add(stop(1.0, ringImage(RING_STEPS)))
+    }
+    val noCurrentData = eq(get(MapProps.FRESH), literal(0))
+    addLayer(
+        SymbolLayer(CLUSTERS_LAYER, SPACES).withProperties(
+            iconImage(switchCase(noCurrentData, literal(RING_DIM), step(share, literal(ringImage(0)), *stops.toTypedArray()))),
+            // "open/total"; "?/total" when nothing is known to be current
+            textField(
+                concat(
+                    switchCase(noCurrentData, literal("?"), toString(get(MapProps.OPEN))),
+                    literal("/"),
+                    toString(get("point_count")),
+                )
+            ),
+            textFont(arrayOf(MapStyles.FONT)),
+            textSize(12f),
+            textColor(palette.onSurface),
+            iconAllowOverlap(true), iconIgnorePlacement(true), textAllowOverlap(true), textIgnorePlacement(true),
+        ).withFilter(has("point_count"))
+    )
+    addLayer(
+        SymbolLayer(POINTS_LAYER, SPACES).withProperties(
+            iconImage(get(MapProps.MARKER)),
+            iconAllowOverlap(true), iconIgnorePlacement(true),
+        ).withFilter(not(has("point_count")))
+    )
+    addSource(GeoJsonSource(ME))
+    addLayer(
+        CircleLayer(ME, ME).withProperties(
+            circleColor(palette.accent), circleRadius(8f), circleStrokeWidth(3f), circleStrokeColor(palette.surface),
+        )
+    )
+}
+
+/** Handles a tap: zooms into a group, or reports the spaces under the finger. */
+private fun MapLibreMap.onTap(point: LatLng, density: Float, onSpaces: (List<String>) -> Unit): Boolean {
+    val screen = projection.toScreenLocation(point)
+    val half = 24 * density // A 48 dp target
+    val area = RectF(screen.x - half, screen.y - half, screen.x + half, screen.y + half)
+    fun distance(feature: Feature): Float {
+        val geometry = feature.geometry() as? Point ?: return Float.MAX_VALUE
+        val at: PointF = projection.toScreenLocation(LatLng(geometry.latitude(), geometry.longitude()))
+        return hypot(at.x - screen.x, at.y - screen.y)
+    }
+    val clusters = queryRenderedFeatures(area, CLUSTERS_LAYER)
+    val points = queryRenderedFeatures(area, POINTS_LAYER)
+    val cluster = clusters.minByOrNull(::distance)
+    if (cluster != null && (points.isEmpty() || distance(cluster) <= points.minOf(::distance))) {
+        val source = style?.getSourceAs<GeoJsonSource>(SPACES) ?: return false
+        val zoom = source.getClusterExpansionZoom(cluster)
+        if (zoom > CLUSTER_MAX_ZOOM) {
+            val leaves = source.getClusterLeaves(cluster, 100, 0).features().orEmpty()
+            onSpaces(leaves.mapNotNull { it.getStringProperty(MapProps.URL) })
+        } else {
+            val center = cluster.geometry() as Point
+            animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(center.latitude(), center.longitude()), zoom + 0.5))
+        }
+        return true
+    }
+    val urls = points.sortedBy(::distance).mapNotNull { it.getStringProperty(MapProps.URL) }.distinct()
+    if (urls.isEmpty()) return false
+    onSpaces(urls)
+    return true
+}
+
+/**
+ * The MapLibre view. Data changes only replace the GeoJSON of its source; a new style (light or
+ * dark, or a [retry]) rebuilds the layers.
+ *
+ * @param framing where to open, null while unknown.
+ */
+@Composable
+fun SpaceMap(
+    geoJson: String,
+    palette: MapPalette,
+    dark: Boolean,
+    framing: Framing?,
+    myPosition: Coordinates?,
+    retry: Int,
+    controller: MapController,
+    description: String,
+    onSpaces: (List<String>) -> Unit,
+    onLoadFailed: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current.density
+    val cameraStore = remember(context) { CameraStore(context) }
+    val currentGeoJson by rememberUpdatedState(geoJson)
+    val currentOnSpaces by rememberUpdatedState(onSpaces)
+    val currentOnFailed by rememberUpdatedState(onLoadFailed)
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    var framed by remember { mutableStateOf(false) }
+
+    val mapView = remember {
+        MapLibre.getInstance(context)
+        // A TextureView composes properly with sheets and screen changes; the logo is not required
+        val options = MapLibreMapOptions.createFromAttributes(context).textureMode(true).logoEnabled(false)
+            .rotateGesturesEnabled(false).tiltGesturesEnabled(false)
+        // In the corner, where the screen leaves room for it next to the written attribution
+        val margin = (8 * density).toInt()
+        options.attributionMargins(intArrayOf(margin, 0, 0, margin))
+        MapView(context, options)
+    }
+    MapViewLifecycle(mapView)
+
+    DisposableEffect(mapView) {
+        val failed = MapView.OnDidFailLoadingMapListener { currentOnFailed(true) }
+        mapView.addOnDidFailLoadingMapListener(failed)
+        mapView.getMapAsync { loaded ->
+            loaded.addOnCameraIdleListener { if (framed) cameraStore.save(loaded.cameraPosition) }
+            loaded.addOnMapClickListener { loaded.onTap(it, density, currentOnSpaces) }
+            controller.map = loaded
+            map = loaded
+        }
+        onDispose {
+            mapView.removeOnDidFailLoadingMapListener(failed)
+            controller.map = null
+        }
+    }
+
+    LaunchedEffect(map, framing) {
+        val loaded = map ?: return@LaunchedEffect
+        if (framed || framing == null) return@LaunchedEffect
+        // Bounds can only be computed once the view has a size
+        while (mapView.width == 0) delay(16)
+        loaded.frame(framing, (48 * density).toInt())
+        framed = true
+    }
+
+    LaunchedEffect(map, dark, retry) {
+        val loaded = map ?: return@LaunchedEffect
+        style = null
+        loaded.setStyle(Style.Builder().fromUri(MapStyles.url(dark))) {
+            it.addSpaces(currentGeoJson, palette, density)
+            style = it
+            currentOnFailed(false)
+        }
+        delay(LOAD_TIMEOUT_MS)
+        if (style == null) currentOnFailed(true)
+    }
+
+    LaunchedEffect(style, geoJson) {
+        style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>(SPACES)?.setGeoJson(geoJson)
+    }
+    LaunchedEffect(style, myPosition) {
+        val position = myPosition ?: return@LaunchedEffect
+        style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>(ME)
+            ?.setGeoJson(Feature.fromGeometry(Point.fromLngLat(position.lon, position.lat)))
+    }
+
+    AndroidView(factory = { mapView }, modifier = modifier.semantics { contentDescription = description })
+}
+
+/** Forwards to the MapView the lifecycle events it needs, including leaving the composition. */
+@Composable
+private fun MapViewLifecycle(mapView: MapView) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val context = LocalContext.current
+    DisposableEffect(mapView, lifecycle) {
+        var started = false
+        var resumed = false
+        mapView.onCreate(Bundle())
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> { mapView.onStart(); started = true }
+                Lifecycle.Event.ON_RESUME -> { mapView.onResume(); resumed = true }
+                Lifecycle.Event.ON_PAUSE -> { mapView.onPause(); resumed = false }
+                Lifecycle.Event.ON_STOP -> { mapView.onStop(); started = false }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer) // Replays the events up to the current state
+        val memory = object : ComponentCallbacks2 {
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() = mapView.onLowMemory()
+            override fun onTrimMemory(level: Int) {
+                @Suppress("DEPRECATION")
+                if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) mapView.onLowMemory()
+            }
+        }
+        context.registerComponentCallbacks(memory)
+        onDispose {
+            context.unregisterComponentCallbacks(memory)
+            lifecycle.removeObserver(observer)
+            if (resumed) mapView.onPause()
+            if (started) mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+}

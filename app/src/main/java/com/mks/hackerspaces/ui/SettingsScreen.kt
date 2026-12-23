@@ -14,9 +14,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.mks.hackerspaces.R
 import com.mks.hackerspaces.data.local.Settings
 
 private val REFRESH_OPTIONS = listOf(15L, 30L, 60L, 120L, 240L)
@@ -38,9 +39,6 @@ fun SettingsScreen(viewModel: SpaceViewModel) {
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(24.dp))
-
         Text("Background refresh", style = MaterialTheme.typography.titleMedium)
         Text("How often widgets and notifications check the spaces.", style = MaterialTheme.typography.bodySmall)
         Row(
@@ -51,15 +49,20 @@ fun SettingsScreen(viewModel: SpaceViewModel) {
                 FilterChip(
                     selected = refreshInterval.coerceAtLeast(Settings.MIN_REFRESH_MINUTES) == minutes,
                     onClick = { viewModel.updateRefreshInterval(minutes) },
-                    label = { Text(if (minutes < 60) "$minutes min" else "${minutes / 60} h") }
+                    label = {
+                        Text(
+                            if (minutes < 60) stringResource(R.string.settings_minutes, minutes.toInt())
+                            else stringResource(R.string.settings_hours, (minutes / 60).toInt())
+                        )
+                    }
                 )
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
 
         SettingSwitch(
-            title = "Enable notifications",
-            description = "Get notified when the spaces you follow (bell icon) open or close.",
+            title = stringResource(R.string.settings_notifications_title),
+            description = stringResource(R.string.settings_notifications_text),
             checked = notificationsEnabled,
             onCheckedChange = { enabled ->
                 val needsPermission = enabled &&
@@ -75,9 +78,8 @@ fun SettingsScreen(viewModel: SpaceViewModel) {
         Spacer(modifier = Modifier.height(16.dp))
 
         SettingSwitch(
-            title = "Allow unsafe SSL",
-            description = "Accept invalid or self-signed certificates. Only enable it if a space you follow " +
-                "fails to load: connections to every space will no longer be verified.",
+            title = stringResource(R.string.settings_ssl_title),
+            description = stringResource(R.string.settings_ssl_text),
             checked = unsafeSsl,
             onCheckedChange = { viewModel.updateUnsafeSsl(it) }
         )

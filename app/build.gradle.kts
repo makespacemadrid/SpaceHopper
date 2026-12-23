@@ -59,7 +59,7 @@ dependencies {
     implementation(libs.coil.svg)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.gson)
-    implementation(libs.osmdroid.android)
+    implementation(libs.maplibre.android)
 
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.glance.appwidget)

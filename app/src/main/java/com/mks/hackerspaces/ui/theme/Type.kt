@@ -6,29 +6,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Set of Material typography styles to start with
+private val Base = Typography()
+
+private fun TextStyle.tight(weight: FontWeight) = copy(fontWeight = weight, letterSpacing = (-0.4).sp)
+
+/** A monospaced "readout" for data: ages, counts and sensor values. */
+private fun TextStyle.readout() = copy(fontFamily = FontFamily.Monospace, letterSpacing = 0.sp)
+
 val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
+    displaySmall = Base.displaySmall.tight(FontWeight.ExtraBold),
+    headlineLarge = Base.headlineLarge.tight(FontWeight.ExtraBold),
+    headlineMedium = Base.headlineMedium.tight(FontWeight.ExtraBold),
+    headlineSmall = Base.headlineSmall.tight(FontWeight.Bold),
+    titleLarge = Base.titleLarge.tight(FontWeight.Bold),
+    titleMedium = Base.titleMedium.copy(fontWeight = FontWeight.Bold),
+    titleSmall = Base.titleSmall.copy(fontWeight = FontWeight.Bold),
+    labelSmall = Base.labelSmall.readout(),
 )

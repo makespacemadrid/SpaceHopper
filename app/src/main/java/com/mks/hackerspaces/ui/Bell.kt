@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.mks.hackerspaces.R
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.mks.hackerspaces.data.isBellOn
 
@@ -45,7 +46,7 @@ internal fun rememberBell(viewModel: SpaceViewModel): Bell {
         if (canNotify) {
             viewModel.watch(url)
         } else {
-            Toast.makeText(context, "Notifications are blocked for SpaceHopper in the system settings", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, R.string.notifications_blocked, Toast.LENGTH_LONG).show()
         }
     }
 

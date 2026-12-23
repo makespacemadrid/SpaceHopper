@@ -2,10 +2,10 @@
 
 ## El proyecto
 
-App Android (Kotlin, Jetpack Compose, Glance, WorkManager, osmdroid) que muestra qué
+App Android (Kotlin, Jetpack Compose, Glance, WorkManager, MapLibre) que muestra qué
 hackerspaces están abiertos según [SpaceAPI](https://spaceapi.io/): favoritos, directorio,
-mapa, avisos y dos widgets. Se está rehaciendo por fases; la 1 (arquitectura y datos) está
-descrita en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md). Decisiones: `docs/DECISIONS/`.
+mapa, avisos y dos widgets. Se está rehaciendo por fases; arquitectura, datos, pantallas y mapa
+están descritos en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md). Decisiones: `docs/DECISIONS/`.
 
 ### Compilar y probar
 

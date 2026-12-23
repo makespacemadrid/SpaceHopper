@@ -9,7 +9,9 @@
 | `data.model` | `SpaceApi` (documento publicado) y `Space` (lo que la app sabe de un espacio) |
 | `data.remote` | Agregador, directorio, endpoints de los espacios, clientes HTTP |
 | `data.local` | Instantánea en fichero y preferencias (DataStore) |
-| `ui` | Pantallas Compose y `SpaceViewModel` |
+| `ui` | Esqueleto, `SpaceViewModel` y lo común (estado de un espacio, campana, avisos) |
+| `ui.home`, `ui.explore`, `ui.detail`, `ui.map` | Una carpeta por pantalla, con su lógica sin Android |
+| `ui.components`, `ui.theme` | Piezas compartidas y sistema visual |
 
 Sin inyección de dependencias: `AppData.get(context)` da el repositorio y los ajustes a la
 actividad, los widgets y el worker. El repositorio no depende de Android (se prueba en JVM).
@@ -71,8 +73,42 @@ es obligatorio). Cada campo `x` acepta `ext_x`; `open`, `lastchange`, `icon`, `l
 también lo ya almacenado. La muestra real recortada está en
 `app/src/test/resources/aggregate-sample.json` (datos personales sustituidos).
 
+## Pantallas
+
+Dos destinos ([ADR-0006](DECISIONS/0006-navegacion.md)): **Mis espacios** (abiertos primero) y
+**Explorar** (lista y mapa de la misma selección: búsqueda, abiertos ahora, favoritos y país).
+El detalle se abre desde cualquiera de ellos y sigue el dato vivo. Capturas en `docs/capturas/`.
+
+El país casi no se publica: se toma de `country_code`, si no del final de la dirección y si no
+del dominio nacional de la web. Es una deducción y puede faltar o fallar.
+
+Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al volver la red.
+
+## Sistema visual (`ui/theme`)
+
+- **Color**: índigo y violeta del icono, naranja como único acento cálido; sin color dinámico.
+  Verde, rojo y gris quedan reservados al estado (`MaterialTheme.statusColors`).
+- **Estado**: siempre forma + símbolo + color (`ui/components/StatusGlyph.kt`): círculo ✓,
+  cuadrado ✕, rombo «?»; el dato antiguo, la misma forma hueca, discontinua y con reloj. Listas y
+  marcadores del mapa lo dibujan con la misma función.
+- **Tipografía**: la del sistema, con titulares apretados; los datos (antigüedad, sensores) en
+  monoespaciada (`labelSmall`).
+- **Forma y espacio**: rejilla de 4 dp (`Space4`); los paneles de un espacio tienen una esquina
+  cortada (`PanelShape`).
+- Textos en `values/strings_app.xml` y `values-es/strings_app.xml`.
+
+## Mapa
+
+MapLibre Native y OpenFreeMap ([ADR-0005](DECISIONS/0005-mapa.md)). En el emulador hay que
+arrancar con `-gpu swangle_indirect`: con `swiftshader_indirect` no se dibujan los símbolos
+(ni etiquetas ni marcadores).
+
+## Enlaces
+
+Todo lo publicado por un espacio es de terceros. `ui/detail/SafeLinks.kt` solo abre `http(s)`,
+`mailto` (sin parámetros), `tel` (sin `*` ni `#`), `geo` y los de chat `xmpp`, `irc(s)` y
+`matrix`; las imágenes solo se descargan por `http(s)`.
+
 ## Pendiente para fases siguientes
 
 - Los widgets siguen con su propio estado y su refresco periódico; no leen la instantánea.
-- El modelo ya trae mensaje, contactos, feeds, sensores, etc.; las pantallas aún no los muestran
-  (salvo `state.message` en el detalle).

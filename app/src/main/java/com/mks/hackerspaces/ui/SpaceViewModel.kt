@@ -12,6 +12,10 @@ import com.mks.hackerspaces.data.SpaceRepository
 import com.mks.hackerspaces.data.local.statusDataStore
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.data.unknownSpace
+import com.mks.hackerspaces.ui.explore.ExploreFilter
+import com.mks.hackerspaces.ui.explore.filtered
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,11 +28,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-enum class MapFilter {
-    MY_SPACES,
-    ALL_SPACES
-}
 
 class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     private val data = AppData.get(application)
@@ -51,13 +50,22 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         favorites.map { spaces[it] ?: unknownSpace(it) }
     }.share(null)
 
-    private val _mapFilter = MutableStateFlow(MapFilter.MY_SPACES)
-    val mapFilter: StateFlow<MapFilter> = _mapFilter.asStateFlow()
+    /** The directory plus any favorite no longer listed in it. Null while loading. */
+    val allSpaces: StateFlow<List<Space>?> = combine(repository.directory, mySpaces) { listed, mine ->
+        val urls = listed.mapTo(HashSet()) { it.url }
+        listed + mine.orEmpty().filter { it.url !in urls }
+    }.share(null)
 
-    val spacesWithLocation: StateFlow<List<Space>> = combine(_mapFilter, mySpaces, directory) { filter, mine, all ->
-        val spaces = if (filter == MapFilter.MY_SPACES) mine else all
-        spaces.orEmpty().filter { it.data?.location?.lat != null && it.data.location.lon != null }
-    }.share(emptyList())
+    private val _exploreFilter = MutableStateFlow(ExploreFilter())
+    val exploreFilter: StateFlow<ExploreFilter> = _exploreFilter.asStateFlow()
+
+    private val _showMap = MutableStateFlow(false)
+    val showMap: StateFlow<Boolean> = _showMap.asStateFlow()
+
+    /** What Explore shows, in the list and on the map alike. Null until computed. */
+    val exploreSpaces: StateFlow<List<Space>?> = combine(allSpaces, _exploreFilter, favorites) { all, filter, favorites ->
+        all?.filtered(filter, favorites)
+    }.flowOn(Dispatchers.Default).share(null)
 
     private val selectedUrl = MutableStateFlow<String?>(null)
 
@@ -125,8 +133,12 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setMapFilter(filter: MapFilter) {
-        _mapFilter.value = filter
+    fun setFilter(filter: ExploreFilter) {
+        _exploreFilter.value = filter
+    }
+
+    fun setShowMap(show: Boolean) {
+        _showMap.value = show
     }
 
     fun toggleFavorite(spaceUrl: String) {
@@ -136,6 +148,21 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     fun selectSpace(url: String) {
         selectedUrl.value = url
         viewModelScope.launch { repository.refresh(url, SpaceRepository.DETAIL_MAX_AGE_MS) }
+    }
+
+    private val refreshingDetail = MutableStateFlow(false)
+    val isRefreshingDetail: StateFlow<Boolean> = refreshingDetail.asStateFlow()
+
+    /** Asked by the user: queries the space however recent its data is. */
+    fun refreshDetail(url: String) {
+        viewModelScope.launch {
+            refreshingDetail.value = true
+            try {
+                repository.refresh(url)
+            } finally {
+                refreshingDetail.value = false
+            }
+        }
     }
 
     fun clearSelectedSpace() {
