@@ -1,5 +1,13 @@
 package com.mks.hackerspaces.ui.explore
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.LocationCity
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.runtime.produceState
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -111,6 +119,18 @@ fun ExploreScreen(viewModel: SpaceViewModel, onSettings: () -> Unit) {
                     }
                 }
             }
+            // While typing, the cities and countries that start like that, with how many places each has
+            val index by produceState<PlaceIndex?>(null, all) {
+                value = withContext(Dispatchers.Default) { PlaceIndex(all.orEmpty()) }
+            }
+            val suggestions = remember(index, filter.query) { index?.suggest(filter.query).orEmpty() }
+            if (suggestions.isNotEmpty()) {
+                val focus = LocalFocusManager.current
+                SuggestionRow(suggestions) {
+                    focus.clearFocus()
+                    viewModel.setFilter(filter.copy(query = "", place = it))
+                }
+            }
             FilterRow(filter, sources, all.orEmpty(), viewModel::setFilter)
             SyncBanner(sync)
             when {
@@ -134,6 +154,25 @@ fun ExploreScreen(viewModel: SpaceViewModel, onSettings: () -> Unit) {
                 )
                 else -> SpaceList(matching, favorites, sync.isLoading, viewModel)
             }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionRow(suggestions: List<Suggestion>, onPick: (PlaceFilter) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Space4.l),
+        horizontalArrangement = Arrangement.spacedBy(Space4.s),
+    ) {
+        suggestions.forEach { suggestion ->
+            SuggestionChip(
+                onClick = { onPick(suggestion.place) },
+                label = { Text(stringResource(R.string.country_count, suggestion.place.label(), suggestion.count)) },
+                icon = {
+                    val icon = if (suggestion.place is PlaceFilter.City) Icons.Default.LocationCity else Icons.Default.Public
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                },
+            )
         }
     }
 }
@@ -202,27 +241,42 @@ private fun FilterRow(filter: ExploreFilter, sources: Sources, all: List<Space>,
             label = { Text(label) },
             leadingIcon = if (selected) ({ Icon(Icons.Default.Check, contentDescription = null) }) else null,
         )
+        (filter.place as? PlaceFilter.City)?.let { city ->
+            InputChip(
+                selected = true,
+                onClick = { onFilter(filter.copy(place = null)) },
+                label = { Text(city.label()) },
+                trailingIcon = { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.filter_remove_place)) },
+            )
+        }
         if (sources.both) KindChip(filter.kind) { onFilter(filter.copy(kind = it)) }
         chip(filter.openNow, stringResource(R.string.filter_open)) { onFilter(filter.copy(openNow = !filter.openNow)) }
         chip(filter.favoritesOnly, stringResource(R.string.filter_favorites)) {
             onFilter(filter.copy(favoritesOnly = !filter.favoritesOnly))
         }
         Box {
+            val country = (filter.place as? PlaceFilter.Country)?.code
             FilterChip(
-                selected = filter.country != null,
+                selected = country != null,
                 onClick = { menuOpen = true },
-                label = { Text(filter.country?.let { countryName(it) } ?: stringResource(R.string.filter_country)) },
-                trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
+                label = { Text(country?.let { countryName(it) } ?: stringResource(R.string.filter_country)) },
+                trailingIcon = {
+                    Icon(
+                        if (country == null) Icons.Default.ArrowDropDown else Icons.Default.Close,
+                        contentDescription = country?.let { stringResource(R.string.filter_remove_place) },
+                        modifier = if (country == null) Modifier else Modifier.clickable { onFilter(filter.copy(place = null)) },
+                    )
+                },
             )
             DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.heightIn(max = 400.dp)) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.filter_all_countries)) },
-                    onClick = { menuOpen = false; onFilter(filter.copy(country = null)) },
+                    onClick = { menuOpen = false; onFilter(filter.copy(place = null)) },
                 )
                 countries.forEach { (code, count) ->
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.country_count, countryName(code), count)) },
-                        onClick = { menuOpen = false; onFilter(filter.copy(country = code)) },
+                        onClick = { menuOpen = false; onFilter(filter.copy(place = PlaceFilter.Country(code))) },
                     )
                 }
             }

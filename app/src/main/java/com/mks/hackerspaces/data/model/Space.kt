@@ -1,6 +1,8 @@
 package com.mks.hackerspaces.data.model
 
+import com.mks.hackerspaces.data.catalog.cityKey
 import com.mks.hackerspaces.data.catalog.countryOf
+import com.mks.hackerspaces.data.catalog.searchTextOf
 import com.mks.hackerspaces.data.labs.Lab
 import com.mks.hackerspaces.data.labs.isLabRef
 
@@ -48,4 +50,7 @@ data class Space(
     val publishesStatus: Boolean get() = !listedOnly && !isLabRef(url)
 
     val country: String? by lazy { countryOf(this) }
+    val cityKey: String? by lazy { city?.let(::cityKey) }
+    /** What the search looks in: computed once per instance, on the first search. */
+    val searchText: String by lazy { searchTextOf(this) }
 }

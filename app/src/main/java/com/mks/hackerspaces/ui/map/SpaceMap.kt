@@ -238,6 +238,9 @@ fun SpaceMap(
     palette: MapPalette,
     dark: Boolean,
     framing: Framing?,
+    /** Somewhere asked for after opening; [onTargetShown] once the camera is there. */
+    target: Framing?,
+    onTargetShown: () -> Unit,
     myPosition: Coordinates?,
     retry: Int,
     controller: MapController,
@@ -283,9 +286,18 @@ fun SpaceMap(
         }
     }
 
+    LaunchedEffect(map, target) {
+        val loaded = map ?: return@LaunchedEffect
+        if (target == null) return@LaunchedEffect
+        while (mapView.width == 0) delay(16)
+        loaded.frame(target, (48 * density).toInt())
+        framed = true
+        onTargetShown()
+    }
+
     LaunchedEffect(map, framing) {
         val loaded = map ?: return@LaunchedEffect
-        if (framed || framing == null) return@LaunchedEffect
+        if (framed || framing == null || target != null) return@LaunchedEffect
         // Bounds can only be computed once the view has a size
         while (mapView.width == 0) delay(16)
         loaded.frame(framing, (48 * density).toInt())

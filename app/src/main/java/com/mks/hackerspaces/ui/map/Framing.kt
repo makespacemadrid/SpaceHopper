@@ -1,6 +1,7 @@
 package com.mks.hackerspaces.ui.map
 
 import com.mks.hackerspaces.data.catalog.Coordinates
+import com.mks.hackerspaces.data.catalog.distanceKm
 
 sealed interface Framing {
     data class Camera(val lat: Double, val lon: Double, val zoom: Double) : Framing
@@ -16,10 +17,27 @@ sealed interface Framing {
 fun initialFraming(saved: Framing.Camera?, favorites: List<Coordinates>): Framing {
     if (saved != null) return saved
     if (favorites.isEmpty()) return Framing.EUROPE
-    val south = favorites.minOf { it.lat }
-    val north = favorites.maxOf { it.lat }
-    val west = favorites.minOf { it.lon }
-    val east = favorites.maxOf { it.lon }
+    return framingOf(favorites)
+}
+
+/**
+ * Frames a chosen country or city. Points far from where most are (overseas territories, badly
+ * placed entries) are left out so that they don't zoom the map out to half the world.
+ */
+fun placeFraming(points: List<Coordinates>): Framing? {
+    if (points.isEmpty()) return null
+    fun median(values: List<Double>) = values.sorted()[values.size / 2]
+    val center = Coordinates(median(points.map { it.lat }), median(points.map { it.lon }))
+    val distances = points.map { distanceKm(center, it) }.sorted()
+    val reach = maxOf(3 * distances[(distances.size - 1) * 9 / 10], 20.0)
+    return framingOf(points.filter { distanceKm(center, it) <= reach })
+}
+
+private fun framingOf(points: List<Coordinates>): Framing {
+    val south = points.minOf { it.lat }
+    val north = points.maxOf { it.lat }
+    val west = points.minOf { it.lon }
+    val east = points.maxOf { it.lon }
     // Bounds need some extent
     return if (north - south < 0.01 && east - west < 0.01) Framing.Camera(south, west, Framing.CITY_ZOOM)
     else Framing.Bounds(south, west, north, east)

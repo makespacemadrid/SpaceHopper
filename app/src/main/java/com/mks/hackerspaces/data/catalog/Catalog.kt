@@ -15,8 +15,6 @@ class Catalog(
     val merged: Map<String, String>,
     /** Whether the stored fablabs.io list has been read: until then lab identities are unknown. */
     val labsLoaded: Boolean,
-    /** The preferred spelling of each city, by [knownCity] key. */
-    val cityNames: Map<String, String>,
     /** Merged places as SpaceAPI alone has them, by URL. */
     private val apiOnly: Map<String, Space> = emptyMap(),
 ) {
@@ -147,18 +145,9 @@ class CatalogBuilder {
         val merged = matches.entries.associate { (space, ref) -> ref to space }
         val places = located + current.places.filter { it.url !in merged }
 
-        val spellings = HashMap<String, HashMap<String, Int>>()
-        places.forEach { place ->
-            val city = place.city ?: return@forEach
-            val key = knownCity(place.country ?: return@forEach, city)
-            spellings.getOrPut(key) { HashMap() }.merge(city, 1, Int::plus)
-        }
-        val names = spellings.mapValues { (_, counts) ->
-            counts.entries.sortedWith(compareBy({ -it.value }, { it.key })).first().key
-        }
         val apiOnly = spaces.filter { it.url in matches }.associate { space ->
             space.url to space.copy(city = cityFromAddress(space.data?.location?.address, space.country, known))
         }
-        return Catalog(places, merged, lab != null, names, apiOnly)
+        return Catalog(places, merged, lab != null, apiOnly)
     }
 }

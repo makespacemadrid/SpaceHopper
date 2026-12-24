@@ -12,6 +12,9 @@ import com.mks.hackerspaces.data.SpaceRepository
 import com.mks.hackerspaces.data.catalog.Catalog
 import com.mks.hackerspaces.data.catalog.CatalogBuilder
 import com.mks.hackerspaces.data.catalog.Sources
+import com.mks.hackerspaces.data.catalog.coordinates
+import com.mks.hackerspaces.ui.map.Framing
+import com.mks.hackerspaces.ui.map.placeFraming
 import com.mks.hackerspaces.data.labs.Lab
 import com.mks.hackerspaces.data.labs.isLabRef
 import com.mks.hackerspaces.data.local.statusDataStore
@@ -175,8 +178,20 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Where the map has to go next, until it has been there. */
+    private val _mapTarget = MutableStateFlow<Framing?>(null)
+    val mapTarget: StateFlow<Framing?> = _mapTarget.asStateFlow()
+
     fun setFilter(filter: ExploreFilter) {
+        val place = filter.place
+        if (place != null && place != _exploreFilter.value.place) {
+            _mapTarget.value = placeFraming(allSpaces.value.orEmpty().filter(place::includes).mapNotNull { it.coordinates })
+        }
         _exploreFilter.value = filter
+    }
+
+    fun mapTargetShown() {
+        _mapTarget.value = null
     }
 
     fun setShowMap(show: Boolean) {

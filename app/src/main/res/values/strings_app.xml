@@ -29,7 +29,7 @@
     <string name="home_empty_action">Explore spaces</string>
     <string name="home_summary">%1$d of %2$d open now</string>
     <string name="home_summary_none">None open right now</string>
-    <string name="search_hint">Name or address</string>
+    <string name="search_hint">Name, city or country</string>
     <string name="search">Search</string>
     <string name="clear_search">Clear search</string>
     <string name="view_list">List</string>
@@ -145,4 +145,5 @@
     <string name="settings_source_spaceapi">Hackerspaces and makerspaces, saying whether they are open.</string>
     <string name="settings_source_fablabs">Fablabs, without opening status.</string>
     <string name="settings_source_last">At least one source has to stay on, or there would be nothing to show. Your favorites, widgets and notifications are kept either way.</string>
+    <string name="filter_remove_place">Remove the place filter</string>
 </resources>

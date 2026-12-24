@@ -105,6 +105,7 @@ fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) 
     val mySpaces by viewModel.mySpaces.collectAsState()
     val all by viewModel.allSpaces.collectAsState()
     val online = rememberIsOnline()
+    val target by viewModel.mapTarget.collectAsState()
 
     val scheme = MaterialTheme.colorScheme
     val status = MaterialTheme.statusColors
@@ -168,6 +169,8 @@ fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) 
             palette = palette,
             dark = dark,
             framing = framing,
+            target = target,
+            onTargetShown = viewModel::mapTargetShown,
             myPosition = myPosition,
             retry = retry,
             controller = controller,

@@ -5,6 +5,7 @@ import com.mks.hackerspaces.data.catalog.coordinates
 import com.mks.hackerspaces.data.catalog.countryOf
 import com.mks.hackerspaces.data.model.Freshness
 import com.mks.hackerspaces.ui.explore.ExploreFilter
+import com.mks.hackerspaces.ui.explore.PlaceFilter
 import com.mks.hackerspaces.ui.explore.countriesOf
 import com.mks.hackerspaces.ui.explore.filtered
 import com.mks.hackerspaces.ui.explore.nearest
@@ -33,8 +34,8 @@ class ExploreFilterTest {
 
     @Test
     fun `filters combine`() {
-        assertEquals(listOf("Old"), names(ExploreFilter(favoritesOnly = true, country = "DE"), setOf(old.url, geneva.url)))
-        assertEquals(emptyList<String>(), names(ExploreFilter(openNow = true, country = "CH")))
+        assertEquals(listOf("Old"), names(ExploreFilter(favoritesOnly = true, place = PlaceFilter.Country("DE")), setOf(old.url, geneva.url)))
+        assertEquals(emptyList<String>(), names(ExploreFilter(openNow = true, place = PlaceFilter.Country("CH"))))
     }
 
     @Test

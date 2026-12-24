@@ -4,7 +4,6 @@ import com.mks.hackerspaces.data.catalog.Coordinates
 import com.mks.hackerspaces.data.catalog.Sources
 import com.mks.hackerspaces.data.catalog.coordinates
 import com.mks.hackerspaces.data.catalog.distanceKm
-import com.mks.hackerspaces.data.catalog.fold
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.ui.markerState
 
@@ -22,25 +21,24 @@ data class ExploreFilter(
     val query: String = "",
     val openNow: Boolean = false,
     val favoritesOnly: Boolean = false,
-    /** ISO 3166 alpha-2. */
-    val country: String? = null,
+    /** A country or city chosen from the menu or the suggestions. */
+    val place: PlaceFilter? = null,
     val kind: PlaceKind? = null,
 ) {
-    val isActive get() = query.isNotBlank() || openNow || favoritesOnly || country != null || kind != null
+    val isActive get() = query.isNotBlank() || openNow || favoritesOnly || place != null || kind != null
 }
 
 /** With one source the type filter has nothing to choose between: it is hidden and not applied. */
 fun ExploreFilter.forSources(sources: Sources) = if (sources.both) this else copy(kind = null)
 
 fun Iterable<Space>.filtered(filter: ExploreFilter, favorites: Set<String>): List<Space> {
-    val query = filter.query.trim().fold()
+    val matches = matcher(filter.query)
     return filter { space ->
         (!filter.openNow || space.markerState.isOpenNow) &&
             (!filter.favoritesOnly || space.url in favorites) &&
-            (filter.country == null || space.country == filter.country) &&
+            (filter.place == null || filter.place.includes(space)) &&
             (filter.kind == null || filter.kind.includes(space)) &&
-            (query.isEmpty() || space.name.fold().contains(query) ||
-                space.data?.location?.address?.fold()?.contains(query) == true)
+            matches(space)
     }
 }
 
