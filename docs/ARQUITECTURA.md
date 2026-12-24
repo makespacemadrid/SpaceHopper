@@ -152,8 +152,9 @@ Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al vo
 - **Estado**: siempre forma + símbolo + color (`ui/components/StatusGlyph.kt`): círculo ✓,
   cuadrado ✕, rombo «?»; el dato antiguo, la misma forma hueca, discontinua y con reloj. Un fablab,
   que no publica estado, es un hexágono índigo con un martillo, algo menor en el mapa. Listas y
-  marcadores del mapa lo dibujan con la misma función. En un grupo del mapa, «M» solo cuenta los
-  que publican estado; sin ninguno, se muestra cuántos hay.
+  marcadores del mapa lo dibujan con la misma función. En un grupo del mapa, «N de M» (escrito «N/M») solo
+  cuenta los que publican estado; si además agrupa otros, una segunda línea índigo, «+K», dice
+  cuántos. Sin ninguno con estado, se muestra cuántos hay.
 - **Tipografía**: la del sistema, con titulares apretados; los datos (antigüedad, sensores) en
   monoespaciada (`labelSmall`).
 - **Forma y espacio**: rejilla de 4 dp (`Space4`); los paneles de un espacio tienen una esquina

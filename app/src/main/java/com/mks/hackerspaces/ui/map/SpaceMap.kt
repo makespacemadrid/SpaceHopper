@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -37,7 +38,13 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.FormatOption.formatFontScale
+import org.maplibre.android.style.expressions.Expression.FormatOption.formatTextColor
+import org.maplibre.android.style.expressions.Expression.any
 import org.maplibre.android.style.expressions.Expression.concat
+import org.maplibre.android.style.expressions.Expression.format
+import org.maplibre.android.style.expressions.Expression.formatEntry
+import org.maplibre.android.style.expressions.Expression.subtract
 import org.maplibre.android.style.expressions.Expression.division
 import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
@@ -154,6 +161,7 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
     // Only of those that publish a status; a group without any just says how many places it has
     val share = division(get(MapProps.OPEN), get(MapProps.STATUS))
     val noStatus = eq(get(MapProps.STATUS), literal(0))
+    val others = subtract(get("point_count"), get(MapProps.STATUS))
     val stops = buildList {
         add(stop(0.0001, ringImage(1)))
         (2 until RING_STEPS).forEach { add(stop((it - 0.5) / RING_STEPS, ringImage(it))) }
@@ -169,14 +177,27 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
                     step(share, literal(ringImage(0)), *stops.toTypedArray()),
                 )
             ),
-            // "open/total"; "?/total" when nothing is known to be current
+            // "open/total"; "?/total" when nothing is known to be current. A mixed group adds, on a
+            // smaller line of the fablab colour, "+N" places that publish no status
             textField(
-                switchCase(
-                    noStatus, toString(get("point_count")),
-                    concat(
-                        switchCase(noCurrentData, literal("?"), toString(get(MapProps.OPEN))),
-                        literal("/"),
-                        toString(get(MapProps.STATUS)),
+                format(
+                    formatEntry(
+                        switchCase(
+                            noStatus, toString(get("point_count")),
+                            concat(
+                                switchCase(noCurrentData, literal("?"), toString(get(MapProps.OPEN))),
+                                literal("/"),
+                                toString(get(MapProps.STATUS)),
+                            ),
+                        )
+                    ),
+                    formatEntry(
+                        switchCase(
+                            any(noStatus, eq(others, literal(0))), literal(""),
+                            concat(literal("\n+"), toString(others)),
+                        ),
+                        formatFontScale(0.9),
+                        formatTextColor(palette.status.listed.main.toArgb()),
                     ),
                 )
             ),
