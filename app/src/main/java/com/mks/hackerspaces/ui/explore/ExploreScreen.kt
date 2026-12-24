@@ -74,7 +74,7 @@ import com.mks.hackerspaces.ui.SpaceViewModel
 import com.mks.hackerspaces.ui.SyncBanner
 import com.mks.hackerspaces.ui.components.FavoriteButton
 import com.mks.hackerspaces.ui.components.StateMessage
-import com.mks.hackerspaces.ui.components.StatusGlyph
+import com.mks.hackerspaces.ui.components.SpaceStatusIcon
 import com.mks.hackerspaces.ui.label
 import com.mks.hackerspaces.ui.listState
 import com.mks.hackerspaces.ui.map.MapPane
@@ -353,7 +353,7 @@ fun SpaceRow(space: Space, onClick: () -> Unit, modifier: Modifier = Modifier, i
         supportingContent = {
             Text(listOfNotNull(stringResource(state.label), since(space), where).joinToString(" · "))
         },
-        leadingContent = { StatusGlyph(state, size = 32.dp) },
+        leadingContent = { SpaceStatusIcon(space, size = 32.dp) },
         trailingContent = onFavorite?.let { { FavoriteButton(space.name, isFavorite, it) } },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.clickable(onClick = onClick),

@@ -22,8 +22,8 @@ const val MAX_LOGO_PIXELS = 16_000_000L
 const val LOGOS_AT_ONCE = 4
 
 /**
- * The image to show on a space's marker: the `logo` it publishes through SpaceAPI. Not
- * `state.icon`, which is often a generic "open" sign. A fablab only listed keeps its hexagon, and
+ * The logo to show on a space's marker: the `logo` it publishes through SpaceAPI, unless it has
+ * its own icon for its current state (see `stateIconUrl`). A fablab only listed keeps its hexagon, and
  * the avatar fablabs.io may have filled in is never fetched for the map.
  */
 fun mapLogo(space: Space): String? {
@@ -34,6 +34,9 @@ fun mapLogo(space: Space): String? {
 
 /** The name in the map style of the marker of a space with this logo in this state. */
 fun logoImage(logo: String, state: MarkerState) = "logo-" + state.name.lowercase(Locale.ROOT) + "-" + logoKey(logo)
+
+/** The same for the marker that shows the space's own [icon] of its state. */
+fun stateIconImage(icon: String, state: MarkerState) = "state-" + state.name.lowercase(Locale.ROOT) + "-" + logoKey(icon)
 
 fun logoKey(logo: String): String =
     MessageDigest.getInstance("SHA-1").digest(logo.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -89,6 +92,9 @@ class LogoQueue(private val atOnce: Int = LOGOS_AT_ONCE) {
         if (ok) done += logo else failed += logo
         return next()
     }
+
+    /** Whether the last attempt at this one failed and it is waiting for [retry]. */
+    fun hasFailed(logo: String) = logo in failed
 
     fun retry(): List<String> {
         failed.clear()

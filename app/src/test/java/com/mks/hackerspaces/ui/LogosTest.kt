@@ -98,7 +98,10 @@ class LogosTest {
         assertEquals(listOf("f"), queue.finished("b", ok = false))
         assertEquals(emptyList<String>(), queue.finished("e", ok = true))
         assertEquals(emptyList<String>(), queue.show(listOf("a", "b")))
+        assertTrue(queue.hasFailed("b"))
+        assertFalse(queue.hasFailed("a"))
         assertEquals(listOf("b"), queue.retry())
+        assertFalse(queue.hasFailed("b"))
     }
 
     @Test

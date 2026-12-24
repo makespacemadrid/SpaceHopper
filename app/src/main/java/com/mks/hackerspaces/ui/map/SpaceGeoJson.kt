@@ -6,6 +6,7 @@ import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.data.catalog.coordinates
 import com.mks.hackerspaces.ui.MarkerState
 import com.mks.hackerspaces.ui.markerState
+import com.mks.hackerspaces.ui.stateIconUrl
 import java.util.Locale
 
 /** Property names used by the map layers. */
@@ -16,6 +17,9 @@ object MapProps {
     /** Only on spaces with a logo: its URL, and the name of the marker that shows it. */
     const val LOGO = "logo"
     const val LOGO_IMAGE = "logoImage"
+    /** Only on spaces showing their own state icon: its URL, and the name of that marker. */
+    const val ICON = "icon"
+    const val ICON_IMAGE = "iconImage"
     /** 1 if open with current data: summed per cluster. */
     const val OPEN = "open"
     /** 1 if the status is current: a cluster without any is shown dimmed. */
@@ -50,8 +54,14 @@ fun spacesGeoJson(spaces: Iterable<Space>): String {
             add("properties", JsonObject().apply {
                 addProperty(MapProps.URL, space.url)
                 addProperty(MapProps.MARKER, markerImage(state))
-                mapLogo(space)?.let { logo ->
-                    addProperty(MapProps.STATE, state.name)
+                val logo = mapLogo(space)
+                val icon = stateIconUrl(space)
+                if (logo != null || icon != null) addProperty(MapProps.STATE, state.name)
+                if (icon != null) {
+                    addProperty(MapProps.ICON, icon)
+                    addProperty(MapProps.ICON_IMAGE, stateIconImage(icon, state))
+                }
+                if (logo != null) {
                     addProperty(MapProps.LOGO, logo)
                     addProperty(MapProps.LOGO_IMAGE, logoImage(logo, state))
                 }

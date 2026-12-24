@@ -66,7 +66,7 @@ import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.ui.SpaceViewModel
 import com.mks.hackerspaces.ui.components.BellButton
 import com.mks.hackerspaces.ui.components.FavoriteButton
-import com.mks.hackerspaces.ui.components.StatusGlyph
+import com.mks.hackerspaces.ui.components.SpaceStatusIcon
 import com.mks.hackerspaces.ui.dataAge
 import com.mks.hackerspaces.ui.detail.geoUri
 import com.mks.hackerspaces.ui.detail.openUri
@@ -274,7 +274,7 @@ private fun SpaceSummary(space: Space, isFavorite: Boolean, viewModel: SpaceView
         verticalArrangement = Arrangement.spacedBy(Space4.s),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusGlyph(state, size = 40.dp)
+            SpaceStatusIcon(space, size = 40.dp)
             Spacer(Modifier.width(Space4.m))
             Column(Modifier.weight(1f)) {
                 Text(space.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })

@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mks.hackerspaces.ui.MarkerState
+import com.mks.hackerspaces.ui.components.StateIconLoader
 import com.mks.hackerspaces.data.catalog.Coordinates
 import com.mks.hackerspaces.data.catalog.distanceKm
 import kotlinx.coroutines.delay
@@ -322,9 +324,13 @@ fun SpaceMap(
     MapViewLifecycle(mapView)
 
     val scope = rememberCoroutineScope()
-    val logos = remember { LogoMarkers(scope, LogoStore(context.applicationContext, (LOGO_DP * density).toInt()), density) }
+    val icons = remember(context) { StateIconLoader.get(context) }
+    val logos = remember {
+        LogoMarkers(scope, LogoStore(context.applicationContext, (LOGO_DP * density).toInt()), density, icons)
+    }
     logos.unsafe = unsafeSsl
     LaunchedEffect(online) { if (online) logos.retry() }
+    LaunchedEffect(logos) { snapshotFlow { icons.version }.collect { logos.iconsChanged() } }
     DisposableEffect(mapView) {
         // Once everything is drawn, it is known which markers are in view
         val idle = MapView.OnDidBecomeIdleListener { logos.refresh(mapView.width, mapView.height) }

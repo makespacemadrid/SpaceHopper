@@ -46,7 +46,7 @@ import com.mks.hackerspaces.ui.SyncBanner
 import com.mks.hackerspaces.ui.components.BellButton
 import com.mks.hackerspaces.ui.components.FavoriteButton
 import com.mks.hackerspaces.ui.components.StateMessage
-import com.mks.hackerspaces.ui.components.StatusGlyph
+import com.mks.hackerspaces.ui.components.SpaceStatusIcon
 import com.mks.hackerspaces.ui.dataAge
 import com.mks.hackerspaces.ui.label
 import com.mks.hackerspaces.ui.markerState
@@ -160,7 +160,7 @@ private fun SpacePanel(space: Space, bellOn: Boolean, onClick: () -> Unit, onBel
     ) {
         Column(Modifier.padding(start = Space4.l, top = Space4.l, end = Space4.s, bottom = Space4.xs)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusGlyph(state, size = 40.dp)
+                SpaceStatusIcon(space, size = 40.dp)
                 Spacer(Modifier.width(Space4.m))
                 Column(Modifier.weight(1f).padding(end = Space4.s)) {
                     Text(space.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)

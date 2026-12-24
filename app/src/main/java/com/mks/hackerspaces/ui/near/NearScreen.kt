@@ -71,7 +71,7 @@ import com.mks.hackerspaces.R
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.ui.SpaceViewModel
 import com.mks.hackerspaces.ui.components.StateMessage
-import com.mks.hackerspaces.ui.components.StatusGlyph
+import com.mks.hackerspaces.ui.components.SpaceStatusIcon
 import com.mks.hackerspaces.ui.explore.ExploreFilter
 import com.mks.hackerspaces.ui.explore.KindChip
 import com.mks.hackerspaces.ui.explore.PlaceFilter
@@ -275,7 +275,7 @@ private fun NearPlaces(near: List<Pair<Space, Double>>, onClick: (Space) -> Unit
                         val kind = if (space.publishesStatus) stringResource(space.kindLabel) else null
                         Text(listOfNotNull(stringResource(state.label), since(space), kind, space.city).joinToString(" · "))
                     },
-                    leadingContent = { StatusGlyph(state, size = 32.dp) },
+                    leadingContent = { SpaceStatusIcon(space, size = 32.dp) },
                     trailingContent = {
                         Text(
                             stringResource(

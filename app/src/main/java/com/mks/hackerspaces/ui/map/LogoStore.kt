@@ -24,11 +24,11 @@ import kotlin.math.roundToInt
 private const val KEEP_MS = 30 * 24 * 60 * 60 * 1000L
 
 /**
- * Logos reduced to the size of a marker, kept as PNG files so that they are there without network.
+ * Images published by spaces reduced to the size they are shown at, kept as PNG files so that they are there without network.
  * The cache directory: the system may empty it and they are downloaded again.
  */
-class LogoStore(private val context: Context, private val sizePx: Int) {
-    private val dir = File(context.cacheDir, "map_logos")
+class LogoStore(private val context: Context, private val sizePx: Int, folder: String = "map_logos") {
+    private val dir = File(context.cacheDir, folder)
 
     /** The logo, from disk or downloaded; null if it can't be had. An old copy beats none. */
     suspend fun load(url: String, unsafe: Boolean): Bitmap? = withContext(Dispatchers.IO) {

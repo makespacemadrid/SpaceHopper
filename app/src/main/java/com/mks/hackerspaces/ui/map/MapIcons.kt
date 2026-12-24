@@ -9,6 +9,9 @@ import android.graphics.RectF
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import com.mks.hackerspaces.ui.MarkerState
+import com.mks.hackerspaces.ui.components.StateIcon
+import com.mks.hackerspaces.ui.components.drawFitted
+import com.mks.hackerspaces.ui.components.plateColor
 import com.mks.hackerspaces.ui.components.drawStatusGlyph
 import com.mks.hackerspaces.ui.theme.StatusColors
 
@@ -32,7 +35,8 @@ const val LOGO_DP = 30f
 private const val BADGE_DP = 20f
 /** Room for the plate, centred, and the badge sticking out of its corner. */
 private const val LOGO_MARKER_DP = 54f
-private const val DARK_PLATE = 0xFF26242E.toInt()
+/** The side of a state icon inside its marker: the same whether open or closed. */
+private const val ICON_MARKER_SIDE_DP = 29f
 /** A cluster of places without status only. */
 const val RING_LISTED = "ring-listed"
 fun ringImage(step: Int) = "ring-$step"
@@ -72,7 +76,7 @@ fun logoMarkerBitmap(logo: Bitmap, state: MarkerState, palette: MapPalette, dens
     paint.color = palette.surface
     canvas.drawRoundRect(box, corner, corner, paint)
     paint.style = Paint.Style.FILL
-    paint.color = if (plate == Plate.DARK) DARK_PLATE else Color.WHITE
+    paint.color = plateColor(plate)
     canvas.drawRoundRect(box, corner, corner, paint)
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = 1.5f * density
@@ -85,6 +89,38 @@ fun logoMarkerBitmap(logo: Bitmap, state: MarkerState, palette: MapPalette, dens
     val badge = BADGE_DP * density
     canvas.translate(centre + half - 0.65f * badge, centre + half - 0.65f * badge)
     drawStatusGlyph(canvas, badge, state, palette.status, halo = palette.surface)
+    return bitmap
+}
+
+/**
+ * A space with its own icon of its current state, which takes the place of the logo and the
+ * glyph. So that open and closed never rest on a third party's picture nor on colour alone, the
+ * plate has the app's shapes (a circle when open, a square when closed) edged in the status colour.
+ */
+fun iconMarkerBitmap(icon: StateIcon, state: MarkerState, palette: MapPalette, density: Float): Bitmap {
+    val size = (LOGO_MARKER_DP * density).toInt()
+    val bitmap = createBitmap(size, size)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    val centre = size / 2f
+    val open = state == MarkerState.OPEN
+    val half = (if (open) 23f else 18.5f) * density
+    val box = RectF(centre - half, centre - half, centre + half, centre + half)
+    val corner = if (open) half else 6 * density
+    fun plate() = canvas.drawRoundRect(box, corner, corner, paint)
+
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 7 * density
+    paint.color = palette.surface
+    plate()
+    paint.style = Paint.Style.FILL
+    paint.color = plateColor(icon.plate)
+    plate()
+    drawFitted(canvas, icon.bitmap, centre, centre, ICON_MARKER_SIDE_DP * density, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 3.5f * density
+    paint.color = (if (open) palette.status.open else palette.status.closed).main.toArgb()
+    plate()
     return bitmap
 }
 

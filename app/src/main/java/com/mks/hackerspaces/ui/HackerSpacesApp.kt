@@ -33,17 +33,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.mks.hackerspaces.R
+import com.mks.hackerspaces.ui.components.StateIconLoader
 import com.mks.hackerspaces.ui.detail.SpaceDetailScreen
 import com.mks.hackerspaces.ui.explore.ExploreScreen
 import com.mks.hackerspaces.ui.home.HomeScreen
@@ -77,6 +80,13 @@ fun HackerSpacesApp(viewModel: SpaceViewModel) {
         if (online && wasOffline) viewModel.onForeground()
         wasOffline = !online
     }
+
+    // State icons that failed are asked for again with a network or another certificate setting
+    val context = LocalContext.current
+    val stateIcons = remember(context) { StateIconLoader.get(context) }
+    val unsafeSsl by viewModel.unsafeSsl.collectAsState(initial = false)
+    stateIcons.unsafe = unsafeSsl
+    LaunchedEffect(online, unsafeSsl) { if (online) stateIcons.retry() }
 
     // While the app stays on screen, don't let what it shows grow old
     val lifecycle = LocalLifecycleOwner.current.lifecycle

@@ -65,7 +65,7 @@ import com.mks.hackerspaces.data.model.SpaceApi
 import com.mks.hackerspaces.ui.SpaceViewModel
 import com.mks.hackerspaces.ui.components.BellButton
 import com.mks.hackerspaces.ui.components.FavoriteButton
-import com.mks.hackerspaces.ui.components.StatusGlyph
+import com.mks.hackerspaces.ui.components.SpaceStatusIcon
 import com.mks.hackerspaces.ui.dataAge
 import com.mks.hackerspaces.data.catalog.coordinates
 import com.mks.hackerspaces.ui.label
@@ -288,7 +288,7 @@ private fun StatusHero(space: Space) {
     ) {
         Column(Modifier.padding(Space4.l), verticalArrangement = Arrangement.spacedBy(Space4.s)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusGlyph(state, size = 56.dp)
+                SpaceStatusIcon(space, size = 56.dp)
                 Spacer(Modifier.width(Space4.l))
                 Column(Modifier.weight(1f)) {
                     Text(
