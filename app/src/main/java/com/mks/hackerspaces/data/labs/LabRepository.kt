@@ -34,7 +34,9 @@ class LabRepository(
         val checked = current.checkedAt
         val failed = current.failedAt
         if (checked != null && now - checked in 0 until REFRESH_AFTER_MS) return@withLock
-        if (failed != null && now - failed in 0 until RETRY_AFTER_MS) return@withLock
+        // With nothing to show yet there is more hurry: the app may just have started without network
+        val wait = if (current.labs.isEmpty()) FIRST_RETRY_AFTER_MS else RETRY_AFTER_MS
+        if (failed != null && now - failed in 0 until wait) return@withLock
         try {
             val start = clock()
             // Without stored labs an ETag would be answered with "nothing new"
@@ -66,5 +68,6 @@ class LabRepository(
     companion object {
         const val REFRESH_AFTER_MS = 7 * 24 * 60 * 60 * 1000L
         const val RETRY_AFTER_MS = 60 * 60 * 1000L
+        const val FIRST_RETRY_AFTER_MS = 60 * 1000L
     }
 }

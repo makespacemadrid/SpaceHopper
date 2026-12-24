@@ -108,6 +108,15 @@ class LabsTest {
     }
 
     @Test
+    fun `with nothing stored it tries again as soon as the network may be back`() = runBlocking {
+        repository().refreshIfDue()
+        response = LabResponse.Labs(sample(), null)
+        now += 2 * 60 * 1000L
+        repository().refreshIfDue()
+        assertEquals(3, store().read().labs.size)
+    }
+
+    @Test
     fun `a truncated list is rejected`() = runBlocking {
         response = LabResponse.Labs(sample(), null)
         repository().refreshIfDue()
