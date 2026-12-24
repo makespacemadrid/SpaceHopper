@@ -60,7 +60,8 @@ duplicados, la presentación sin estado y la elección de fuentes están en
 | La app pasa a primer plano | si la copia tiene más de 5 min | favoritos con dato de más de 3 min |
 | Se añade un favorito | no | ese, si su dato tiene más de 3 min |
 | Abrir el detalle | no | si su dato tiene más de 1 min |
-| Mapa a la vista | no | ninguno; los logos de los marcadores sueltos en pantalla, si no están guardados |
+| Mapa a la vista | no | ninguno; los logos o iconos de estado de los marcadores sueltos en pantalla, si no están guardados |
+| Un espacio con iconos de estado en pantalla (listas, ficha, hoja) | no | ninguno; su icono, si no está guardado |
 | Botón de refrescar | siempre | todos los favoritos (desde «My Spaces») |
 | Alarma de widgets | no | los espacios que muestran los widgets |
 | Trabajo de avisos | no | los vigilados y los que muestran los widgets |
@@ -164,6 +165,9 @@ Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al vo
   marcadores del mapa lo dibujan con la misma función. En un grupo del mapa, «N de M» (escrito «N/M») solo
   cuenta los que publican estado; si además agrupa otros, una segunda línea índigo, «+K», dice
   cuántos. Sin ninguno con estado, se muestra cuántos hay.
+- **Icono propio**: si el espacio publica `state.icon` y el dato es actual, `SpaceStatusIcon` lo
+  dibuja en lugar del símbolo, con borde del color del estado; en el mapa es el marcador (círculo
+  abierto, cuadrado cerrado). Reglas en [ADR-0005](DECISIONS/0005-mapa.md).
 - **Tipografía**: la del sistema, con titulares apretados; los datos (antigüedad, sensores) en
   monoespaciada (`labelSmall`).
 - **Forma y espacio**: rejilla de 4 dp (`Space4`); los paneles de un espacio tienen una esquina
@@ -173,7 +177,8 @@ Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al vo
 ## Mapa
 
 MapLibre Native y OpenFreeMap ([ADR-0005](DECISIONS/0005-mapa.md)). Solo agrupa hasta el zoom 5;
-desde ahí cada espacio sale con su logo y, en la esquina, el símbolo de su estado. Qué se pide y
+desde ahí cada espacio sale con su logo y, en la esquina, el símbolo de su estado, o con su icono
+de estado propio. Qué se pide y
 con qué límites está en `ui/map/Logos.kt` (puro, con tests); `LogoStore` los descarga y guarda y
 `LogoMarkers` los pone en el mapa. En el emulador hay que
 arrancar con `-gpu swangle_indirect`: con `swiftshader_indirect` no se dibujan los símbolos
