@@ -6,11 +6,13 @@
 |---|---|
 | raíz | Puntos de entrada registrados por nombre (actividad, widgets, receivers, worker) y el código de los widgets |
 | `data` | Repositorio, parser SpaceAPI, reglas de fusión, `AppData` (instancias del proceso) |
+| `data.labs` | fablabs.io: lectura en streaming, almacén y repositorio propios, texto plano |
+| `data.catalog` | Une las dos fuentes: duplicados, fuentes elegidas, país, ciudad y texto de búsqueda (todo puro) |
 | `data.model` | `SpaceApi` (documento publicado) y `Space` (lo que la app sabe de un espacio) |
 | `data.remote` | Agregador, directorio, endpoints de los espacios, clientes HTTP |
 | `data.local` | Instantánea en fichero y preferencias (DataStore) |
 | `ui` | Esqueleto, `SpaceViewModel` y lo común (estado de un espacio, campana, avisos) |
-| `ui.home`, `ui.explore`, `ui.detail`, `ui.map` | Una carpeta por pantalla, con su lógica sin Android |
+| `ui.home`, `ui.explore`, `ui.near`, `ui.detail`, `ui.map` | Una carpeta por pantalla, con su lógica sin Android |
 | `ui.components`, `ui.theme` | Piezas compartidas y sistema visual |
 
 Sin inyección de dependencias: `AppData.get(context)` da el repositorio y los ajustes a la
@@ -32,6 +34,25 @@ flowchart LR
 La instantánea es la única fuente de verdad: la red solo la actualiza y las pantallas solo la
 observan (`repository.spaces`, `repository.directory`). El detalle sigue ese mismo flujo.
 
+## Dos fuentes
+
+```mermaid
+flowchart LR
+  FL["api.fablabs.io<br/>(5,5 MB, semanal, ETag)"] --> LR2[LabRepository]
+  LR2 --> LS[("LabStore<br/>fablabs.json")]
+  S2[("SnapshotStore<br/>spaces.json")] --> CB[CatalogBuilder]
+  LS --> CB
+  CB --> C["Catalog: cada sitio una vez"]
+  C -->|"visible(fuentes)"| EX[Explorar, mapa, cerca de mí]
+  C -->|completo| MY[Mis espacios]
+```
+
+El catálogo solo existe en memoria: `spaces.json` y los widgets no saben nada de fablabs.io. Un
+sitio se identifica por su URL SpaceAPI o, si solo está en fablabs.io, por `fablabs:<id>`, que no
+es una dirección: `SpaceRepository.refresh` la rechaza, así que nunca se consulta. La regla de
+duplicados, la presentación sin estado y la elección de fuentes están en
+[ADR-0007](DECISIONS/0007-fablabs-y-duplicados.md).
+
 ## Cuándo se pide qué
 
 | Momento | Agregado | Endpoint del espacio |
@@ -46,6 +67,11 @@ observan (`repository.spaces`, `repository.directory`). El detalle sigue ese mis
 | Tocar el botón (o el icono) de un widget | no | los de ese widget |
 
 El motivo, en [ADR-0001](DECISIONS/0001-agregado-y-endpoints.md).
+
+fablabs.io se pide solo con la app en pantalla: si han pasado 7 días desde la última comprobación
+(tras un fallo, 1 h; sin nada guardado, 1 min). Nunca desde widgets, alarma ni avisos. Con una
+fuente apagada en Ajustes no se descargan sus listas; los favoritos, widgets y avisos de SpaceAPI
+siguen consultando el endpoint de cada espacio.
 
 ## Widgets y segundo plano
 
@@ -100,12 +126,22 @@ también lo ya almacenado. La muestra real recortada está en
 
 ## Pantallas
 
-Dos destinos ([ADR-0006](DECISIONS/0006-navegacion.md)): **Mis espacios** (abiertos primero) y
-**Explorar** (lista y mapa de la misma selección: búsqueda, abiertos ahora, favoritos y país).
-El detalle se abre desde cualquiera de ellos y sigue el dato vivo. Capturas en `docs/capturas/`.
+Tres destinos ([ADR-0006](DECISIONS/0006-navegacion.md)): **Mis espacios** (abiertos primero),
+**Explorar** (lista y mapa de la misma selección: búsqueda, lugar, tipo, abiertos ahora y
+favoritos) y **Cerca de mí** (por distancia). El detalle se abre desde cualquiera de ellos y sigue
+el dato vivo. Capturas en `docs/capturas/`.
 
-El país casi no se publica: se toma de `country_code`, si no del final de la dirección y si no
-del dominio nacional de la web. Es una deducción y puede faltar o fallar.
+**Búsqueda**: cada palabra debe estar en el nombre, la ciudad, la dirección o el país (en español,
+inglés o el idioma del móvil), sin mayúsculas ni acentos. No se usa ningún geocodificador.
+fablabs.io publica país y ciudad; SpaceAPI casi nunca, así que el país se toma de `country_code`,
+del final de la dirección o del dominio nacional, y la ciudad solo de una dirección con código
+postal o con una parte que sea una ciudad ya conocida de ese país. Las ciudades con varios nombres
+(München/Munich) se unen con una tabla corta en `data/catalog/Geography.kt`; las que no están en
+ella aparecen por separado.
+
+**Cerca de mí**: posición aproximada de `LocationManager` (prueba los proveedores de uno en uno),
+pedida al entrar, solo en memoria; el mapa no guarda una cámara centrada a menos de 30 km de ella.
+Distancias redondeadas (`ui/near/NearModel.kt`). Sin posición, se elige una ciudad.
 
 Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al volver la red.
 
@@ -114,8 +150,10 @@ Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al vo
 - **Color**: índigo y violeta del icono, naranja como único acento cálido; sin color dinámico.
   Verde, rojo y gris quedan reservados al estado (`MaterialTheme.statusColors`).
 - **Estado**: siempre forma + símbolo + color (`ui/components/StatusGlyph.kt`): círculo ✓,
-  cuadrado ✕, rombo «?»; el dato antiguo, la misma forma hueca, discontinua y con reloj. Listas y
-  marcadores del mapa lo dibujan con la misma función.
+  cuadrado ✕, rombo «?»; el dato antiguo, la misma forma hueca, discontinua y con reloj. Un fablab,
+  que no publica estado, es un hexágono índigo con un martillo, algo menor en el mapa. Listas y
+  marcadores del mapa lo dibujan con la misma función. En un grupo del mapa, «M» solo cuenta los
+  que publican estado; sin ninguno, se muestra cuántos hay.
 - **Tipografía**: la del sistema, con titulares apretados; los datos (antigüedad, sensores) en
   monoespaciada (`labelSmall`).
 - **Forma y espacio**: rejilla de 4 dp (`Space4`); los paneles de un espacio tienen una esquina

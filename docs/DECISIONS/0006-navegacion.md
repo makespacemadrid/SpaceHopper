@@ -1,6 +1,6 @@
-# ADR-0006: Dos destinos, «Mis espacios» y «Explorar»; ajustes aparte
+# ADR-0006: «Mis espacios», «Explorar» y «Cerca de mí»; ajustes aparte
 
-Fecha: 2026-12-23. Estado: aceptada.
+Fecha: 2026-12-23, ampliada el 2026-12-24 con el tercer destino. Estado: aceptada.
 
 ## Contexto
 
@@ -20,7 +20,10 @@ ajustes ocupaban un sitio principal para algo que se toca pocas veces.
 
 ## Consecuencias
 
-- Material recomienda de tres a cinco destinos en la barra inferior; aquí son dos a propósito.
+- «Cerca de mí» es un destino propio y no un orden más de «Explorar»: pide un permiso, tiene sus
+  estados sin posición y responde a otra pregunta. Comparte los filtros de tipo y «abiertos ahora»
+  y lleva al mapa de Explorar. El botón de ubicación del mapa solo centra: la lista de cercanos en
+  una hoja se quitó por duplicada.
 - Desde 600 dp de ancho (tabletas y móvil en horizontal) la barra pasa a un lateral; desde 840 dp
   el detalle se abre al lado de la lista.
 - El detalle y los ajustes son estado de la propia pantalla, sin librería de navegación; si
