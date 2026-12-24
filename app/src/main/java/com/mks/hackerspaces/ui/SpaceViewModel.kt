@@ -11,6 +11,7 @@ import com.mks.hackerspaces.data.AppData
 import com.mks.hackerspaces.data.SpaceRepository
 import com.mks.hackerspaces.data.catalog.Catalog
 import com.mks.hackerspaces.data.catalog.CatalogBuilder
+import com.mks.hackerspaces.data.catalog.Sources
 import com.mks.hackerspaces.data.labs.Lab
 import com.mks.hackerspaces.data.labs.isLabRef
 import com.mks.hackerspaces.data.local.statusDataStore
@@ -18,6 +19,7 @@ import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.data.unknownSpace
 import com.mks.hackerspaces.ui.explore.ExploreFilter
 import com.mks.hackerspaces.ui.explore.filtered
+import com.mks.hackerspaces.ui.explore.forSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,8 +65,12 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
         catalogBuilder::build,
     ).onEach(::followMergedFavorites).flowOn(Dispatchers.Default).share(null)
 
-    /** Every place, SpaceAPI spaces and fablabs. Null while loading. */
-    val allSpaces: StateFlow<List<Space>?> = catalog.map { it?.places }.share(null)
+    val sources: StateFlow<Sources> = settings.sources.share(Sources())
+
+    /** Every place the chosen sources have, to browse and search. Null while loading. */
+    val allSpaces: StateFlow<List<Space>?> = combine(catalog, settings.sources) { catalog, sources ->
+        catalog?.visible(sources)
+    }.flowOn(Dispatchers.Default).share(null)
 
     /** Favorites, including those we know nothing about so they can still be managed. Null while loading. */
     val mySpaces: StateFlow<List<Space>?> = combine(favorites, catalog) { favorites, catalog ->
@@ -81,15 +87,24 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     val showMap: StateFlow<Boolean> = _showMap.asStateFlow()
 
     /** What Explore shows, in the list and on the map alike. Null until computed. */
-    val exploreSpaces: StateFlow<List<Space>?> = combine(allSpaces, _exploreFilter, favorites) { all, filter, favorites ->
-        all?.filtered(filter, favorites)
+    val exploreSpaces: StateFlow<List<Space>?> = combine(allSpaces, _exploreFilter, favorites, sources) { all, filter, favorites, sources ->
+        all?.filtered(filter.forSources(sources), favorites)
     }.flowOn(Dispatchers.Default).share(null)
 
     private val selectedUrl = MutableStateFlow<String?>(null)
 
-    /** The space in the detail screen, following its data as it changes. */
-    val selectedSpace: StateFlow<Space?> = combine(selectedUrl, catalog, repository.spaces) { url, catalog, spaces ->
-        url?.let { catalog?.get(it) ?: spaces[it] ?: unknownSpace(it) }
+    /**
+     * The space in the detail screen, following its data as it changes. What the user follows is
+     * shown in full whatever the sources; the rest, as they are browsed.
+     */
+    val selectedSpace: StateFlow<Space?> = combine(
+        selectedUrl, catalog, repository.spaces, allSpaces, combine(favorites, notificationSpaces, ::Pair),
+    ) { url, catalog, spaces, visible, (favorites, watched) ->
+        if (url == null) return@combine null
+        val full = catalog?.get(url)
+        val followed = url in favorites || url in watched || full?.url in favorites || full?.url in watched
+        val browsed = if (followed) null else visible?.firstOrNull { it.url == (full?.url ?: url) }
+        browsed ?: full ?: spaces[url] ?: unknownSpace(url)
     }.share(null)
 
     private val refreshing = MutableStateFlow(0)
@@ -174,7 +189,20 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectSpace(url: String) {
         selectedUrl.value = url
-        viewModelScope.launch { repository.refresh(url, SpaceRepository.DETAIL_MAX_AGE_MS) }
+        viewModelScope.launch {
+            // A source that is off is not asked, except about what the user follows
+            if (settings.sources.first().spaceApi || url in settings.followed()) {
+                repository.refresh(url, SpaceRepository.DETAIL_MAX_AGE_MS)
+            }
+        }
+    }
+
+    fun updateSources(change: (Sources) -> Sources) {
+        viewModelScope.launch {
+            settings.updateSources(change)
+            // Turning one on brings it up to date; a turned off one is not asked
+            onForeground()
+        }
     }
 
     private val refreshingDetail = MutableStateFlow(false)

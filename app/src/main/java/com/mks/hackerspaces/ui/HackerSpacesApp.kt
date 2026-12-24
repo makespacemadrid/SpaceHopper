@@ -109,7 +109,7 @@ fun HackerSpacesApp(viewModel: SpaceViewModel) {
                                 onExplore = { destination = Destination.EXPLORE },
                                 onSettings = { settingsOpen = true },
                             )
-                            Destination.EXPLORE -> ExploreScreen(viewModel)
+                            Destination.EXPLORE -> ExploreScreen(viewModel, onSettings = { settingsOpen = true })
                         }
                     }
                 }

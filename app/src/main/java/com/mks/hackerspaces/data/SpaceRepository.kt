@@ -45,6 +45,8 @@ class SpaceRepository(
     private val followed: suspend () -> Set<String>,
     private val clock: () -> Long = System::currentTimeMillis,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
+    /** False while the user has SpaceAPI turned off: the aggregate and directory are not asked. */
+    private val enabled: suspend () -> Boolean = { true },
 ) {
     private val _sync = MutableStateFlow(SyncState())
     val sync: StateFlow<SyncState> = _sync.asStateFlow()
@@ -66,6 +68,10 @@ class SpaceRepository(
      * Never throws: failures are reported in [sync] and the stored data stays.
      */
     suspend fun sync(force: Boolean = false) = syncMutex.withLock {
+        if (!enabled()) {
+            _sync.value = SyncState()
+            return@withLock
+        }
         val syncedAt = store.read().fetchedAt
         if (!force && syncedAt != null && clock() - syncedAt in 0 until SYNC_MIN_INTERVAL_MS) {
             _sync.value = SyncState(syncedAt = syncedAt)

@@ -39,6 +39,9 @@ fun SettingsScreen(viewModel: SpaceViewModel) {
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
+        SourceSettings(viewModel)
+        Spacer(modifier = Modifier.height(16.dp))
+
         Text(stringResource(R.string.settings_check_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.settings_check_description), style = MaterialTheme.typography.bodySmall)
         Row(
@@ -87,7 +90,43 @@ fun SettingsScreen(viewModel: SpaceViewModel) {
 }
 
 @Composable
-private fun SettingSwitch(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun SourceSettings(viewModel: SpaceViewModel) {
+    val sources by viewModel.sources.collectAsState()
+    Text(stringResource(R.string.settings_sources_title), style = MaterialTheme.typography.titleMedium)
+    Spacer(modifier = Modifier.height(8.dp))
+    SettingSwitch(
+        title = "SpaceAPI",
+        description = stringResource(R.string.settings_source_spaceapi),
+        checked = sources.spaceApi,
+        enabled = !sources.spaceApi || sources.fablabs,
+        onCheckedChange = { on -> viewModel.updateSources { it.with(spaceApi = on) } },
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    SettingSwitch(
+        title = "fablabs.io",
+        description = stringResource(R.string.settings_source_fablabs),
+        checked = sources.fablabs,
+        enabled = !sources.fablabs || sources.spaceApi,
+        onCheckedChange = { on -> viewModel.updateSources { it.with(fablabs = on) } },
+    )
+    if (!sources.both) {
+        Text(
+            stringResource(R.string.settings_source_last),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingSwitch(
+    title: String,
+    description: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -96,6 +135,6 @@ private fun SettingSwitch(title: String, description: String, checked: Boolean, 
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(description, style = MaterialTheme.typography.bodySmall)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }

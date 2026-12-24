@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,8 @@ fun StateMessage(
     loading: Boolean = false,
     action: String? = null,
     onAction: () -> Unit = {},
+    secondAction: String? = null,
+    onSecondAction: () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space4.xxl),
@@ -77,5 +80,6 @@ fun StateMessage(
             )
         }
         if (action != null) Button(onClick = onAction) { Text(action) }
+        if (secondAction != null) TextButton(onClick = onSecondAction) { Text(secondAction) }
     }
 }

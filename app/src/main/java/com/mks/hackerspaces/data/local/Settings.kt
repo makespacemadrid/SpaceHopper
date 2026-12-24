@@ -8,7 +8,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.mks.hackerspaces.data.catalog.Sources
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -22,6 +24,21 @@ class Settings(context: Context) {
     val unsafeSsl: Flow<Boolean> = store.data.map { it[UNSAFE_SSL_KEY] ?: false }
     val favorites: Flow<Set<String>> = store.data.map { it.readSet(FAVORITES_KEY) }
     val notificationSpaces: Flow<Set<String>> = store.data.map { it.readSet(NOTIFICATION_SPACES_KEY) }
+
+    /** Both on unless the user turned one off, also after updating. */
+    val sources: Flow<Sources> = store.data.map {
+        Sources().with(spaceApi = it[SOURCE_SPACEAPI_KEY] ?: true, fablabs = it[SOURCE_FABLABS_KEY] ?: true)
+    }.distinctUntilChanged()
+
+    suspend fun updateSources(change: (Sources) -> Sources) {
+        store.edit {
+            val next = change(Sources(it[SOURCE_SPACEAPI_KEY] ?: true, it[SOURCE_FABLABS_KEY] ?: true))
+            if (next.spaceApi || next.fablabs) {
+                it[SOURCE_SPACEAPI_KEY] = next.spaceApi
+                it[SOURCE_FABLABS_KEY] = next.fablabs
+            }
+        }
+    }
 
     /** Favorites and watched spaces. */
     suspend fun followed(): Set<String> = favorites.first() + notificationSpaces.first()
@@ -87,5 +104,7 @@ class Settings(context: Context) {
         private val REFRESH_INTERVAL_KEY = longPreferencesKey("refresh_interval")
         private val NOTIFICATIONS_ENABLED_KEY = booleanPreferencesKey("notifications_enabled")
         private val UNSAFE_SSL_KEY = booleanPreferencesKey("unsafe_ssl")
+        private val SOURCE_SPACEAPI_KEY = booleanPreferencesKey("source_spaceapi")
+        private val SOURCE_FABLABS_KEY = booleanPreferencesKey("source_fablabs")
     }
 }

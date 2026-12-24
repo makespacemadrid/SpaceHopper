@@ -138,4 +138,11 @@
         <item quantity="one">%1$d sitio favorito</item>
         <item quantity="other">%1$d sitios favoritos</item>
     </plurals>
+    <string name="open_settings">Ir a Ajustes</string>
+    <string name="source_off_fablabs">Prueba otra búsqueda o quita algún filtro. fablabs.io está desactivado en Ajustes.</string>
+    <string name="source_off_spaceapi">Prueba otra búsqueda o quita algún filtro. SpaceAPI está desactivado en Ajustes, así que ningún sitio dice si está abierto.</string>
+    <string name="settings_sources_title">Fuentes de datos</string>
+    <string name="settings_source_spaceapi">Hackerspaces y makerspaces, con abierto o cerrado.</string>
+    <string name="settings_source_fablabs">Fablabs, sin estado.</string>
+    <string name="settings_source_last">Al menos una fuente tiene que quedar activa o no habría nada que mostrar. Tus favoritos, widgets y avisos se conservan en cualquier caso.</string>
 </resources>

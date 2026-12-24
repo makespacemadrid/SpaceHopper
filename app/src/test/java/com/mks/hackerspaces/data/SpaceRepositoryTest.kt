@@ -187,6 +187,20 @@ class SpaceRepositoryTest {
     }
 
     @Test
+    fun `with SpaceAPI turned off the lists are not downloaded but followed spaces are`() = runBlocking {
+        online()
+        remote.spaces[A] = doc("Alpha", true)
+        val repository = SpaceRepository(
+            store = SnapshotStore(file, Dispatchers.Unconfined), remote = remote, unsafeSsl = { false },
+            followed = { emptySet() }, clock = { now }, compute = Dispatchers.Unconfined, enabled = { false },
+        )
+        repository.sync(force = true)
+        assertEquals(0, remote.aggregateCalls)
+        assertNull(repository.sync.value.error)
+        assertTrue(repository.refresh(A).isSuccess)
+    }
+
+    @Test
     fun `a damaged cache file is ignored and rewritten`() = runBlocking {
         file.writeText("""{"version": 1, "spaces": [{"url""")
         online()

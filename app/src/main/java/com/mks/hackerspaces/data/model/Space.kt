@@ -39,11 +39,13 @@ data class Space(
     val lab: Lab? = null,
     /** As published or safely deduced from the address. */
     val city: String? = null,
+    /** A SpaceAPI space shown only as the fablab it also is, because SpaceAPI is turned off. */
+    val listedOnly: Boolean = false,
 ) {
     val status: SpaceStatus get() = data?.status ?: SpaceStatus.UNKNOWN
 
     /** Whether it is a SpaceAPI space, which says if it is open. A fablab only listed does not. */
-    val publishesStatus: Boolean get() = !isLabRef(url)
+    val publishesStatus: Boolean get() = !listedOnly && !isLabRef(url)
 
     val country: String? by lazy { countryOf(this) }
 }

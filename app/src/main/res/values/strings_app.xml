@@ -138,4 +138,11 @@
         <item quantity="one">%1$d favorite place</item>
         <item quantity="other">%1$d favorite places</item>
     </plurals>
+    <string name="open_settings">Open Settings</string>
+    <string name="source_off_fablabs">Try another search or remove a filter. fablabs.io is turned off in Settings.</string>
+    <string name="source_off_spaceapi">Try another search or remove a filter. SpaceAPI is turned off in Settings, so no place says whether it is open.</string>
+    <string name="settings_sources_title">Data sources</string>
+    <string name="settings_source_spaceapi">Hackerspaces and makerspaces, saying whether they are open.</string>
+    <string name="settings_source_fablabs">Fablabs, without opening status.</string>
+    <string name="settings_source_last">At least one source has to stay on, or there would be nothing to show. Your favorites, widgets and notifications are kept either way.</string>
 </resources>

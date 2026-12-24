@@ -1,6 +1,7 @@
 package com.mks.hackerspaces.data.catalog
 
 import com.mks.hackerspaces.data.labs.Lab
+import com.mks.hackerspaces.data.labs.isLabRef
 import com.mks.hackerspaces.data.model.Contact
 import com.mks.hackerspaces.data.model.Link
 import com.mks.hackerspaces.data.model.Location
@@ -16,8 +17,23 @@ class Catalog(
     val labsLoaded: Boolean,
     /** The preferred spelling of each city, by [knownCity] key. */
     val cityNames: Map<String, String>,
+    /** Merged places as SpaceAPI alone has them, by URL. */
+    private val apiOnly: Map<String, Space> = emptyMap(),
 ) {
     private val byId by lazy { places.associateBy { it.url } }
+
+    /**
+     * What browsing (list, map, near me, search and their counts) shows with these [sources]. A
+     * place in both stays while one of them is on and keeps its identity; with only fablabs.io it
+     * is a fablab like any other, without status. What the user follows is not filtered: see [get].
+     */
+    fun visible(sources: Sources): List<Space> = if (sources.both) places else places.mapNotNull { place ->
+        when {
+            isLabRef(place.url) -> place.takeIf { sources.fablabs }
+            sources.spaceApi -> apiOnly[place.url] ?: place
+            else -> place.lab?.let { labPlace(it).copy(url = place.url, listedOnly = true, city = place.city) }
+        }
+    }
 
     /** The place with this identity, also when a lab has been merged into a space. */
     operator fun get(id: String): Space? = byId[merged[id] ?: id]
@@ -140,6 +156,9 @@ class CatalogBuilder {
         val names = spellings.mapValues { (_, counts) ->
             counts.entries.sortedWith(compareBy({ -it.value }, { it.key })).first().key
         }
-        return Catalog(places, merged, lab != null, names)
+        val apiOnly = spaces.filter { it.url in matches }.associate { space ->
+            space.url to space.copy(city = cityFromAddress(space.data?.location?.address, space.country, known))
+        }
+        return Catalog(places, merged, lab != null, names, apiOnly)
     }
 }

@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mks.hackerspaces.R
+import com.mks.hackerspaces.data.catalog.Sources
 import com.mks.hackerspaces.data.catalog.countryName
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.ui.ListState
@@ -75,7 +76,8 @@ import com.mks.hackerspaces.ui.theme.Space4
 
 /** The list and the map are two views of the same search and filters. */
 @Composable
-fun ExploreScreen(viewModel: SpaceViewModel) {
+fun ExploreScreen(viewModel: SpaceViewModel, onSettings: () -> Unit) {
+    val sources by viewModel.sources.collectAsState()
     val filter by viewModel.exploreFilter.collectAsState()
     val showMap by viewModel.showMap.collectAsState()
     val all by viewModel.allSpaces.collectAsState()
@@ -109,7 +111,7 @@ fun ExploreScreen(viewModel: SpaceViewModel) {
                     }
                 }
             }
-            FilterRow(filter, all.orEmpty(), viewModel::setFilter)
+            FilterRow(filter, sources, all.orEmpty(), viewModel::setFilter)
             SyncBanner(sync)
             when {
                 state == ListState.LOADING -> StateMessage(stringResource(R.string.loading), loading = true)
@@ -124,9 +126,11 @@ fun ExploreScreen(viewModel: SpaceViewModel) {
                 state == ListState.EMPTY -> StateMessage(stringResource(R.string.empty_title))
                 state == ListState.NO_MATCHES -> StateMessage(
                     title = stringResource(R.string.no_matches_title),
-                    text = stringResource(R.string.no_matches_text),
+                    text = sourceOffText(sources) ?: stringResource(R.string.no_matches_text),
                     action = stringResource(R.string.clear_filters),
                     onAction = { viewModel.setFilter(ExploreFilter()) },
+                    secondAction = if (sources.both) null else stringResource(R.string.open_settings),
+                    onSecondAction = onSettings,
                 )
                 else -> SpaceList(matching, favorites, sync.isLoading, viewModel)
             }
@@ -184,7 +188,7 @@ private fun ViewSwitch(showMap: Boolean, onShowMap: (Boolean) -> Unit, modifier:
 }
 
 @Composable
-private fun FilterRow(filter: ExploreFilter, all: List<Space>, onFilter: (ExploreFilter) -> Unit) {
+private fun FilterRow(filter: ExploreFilter, sources: Sources, all: List<Space>, onFilter: (ExploreFilter) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     val countries = remember(all) { countriesOf(all) }
     Row(
@@ -198,7 +202,7 @@ private fun FilterRow(filter: ExploreFilter, all: List<Space>, onFilter: (Explor
             label = { Text(label) },
             leadingIcon = if (selected) ({ Icon(Icons.Default.Check, contentDescription = null) }) else null,
         )
-        KindChip(filter.kind) { onFilter(filter.copy(kind = it)) }
+        if (sources.both) KindChip(filter.kind) { onFilter(filter.copy(kind = it)) }
         chip(filter.openNow, stringResource(R.string.filter_open)) { onFilter(filter.copy(openNow = !filter.openNow)) }
         chip(filter.favoritesOnly, stringResource(R.string.filter_favorites)) {
             onFilter(filter.copy(favoritesOnly = !filter.favoritesOnly))
@@ -224,6 +228,14 @@ private fun FilterRow(filter: ExploreFilter, all: List<Space>, onFilter: (Explor
             }
         }
     }
+}
+
+/** Why a list may be empty besides the filters; null with both sources on. */
+@Composable
+internal fun sourceOffText(sources: Sources): String? = when {
+    sources.both -> null
+    sources.spaceApi -> stringResource(R.string.source_off_fablabs)
+    else -> stringResource(R.string.source_off_spaceapi)
 }
 
 @get:StringRes

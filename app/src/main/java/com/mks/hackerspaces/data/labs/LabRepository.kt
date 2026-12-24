@@ -19,6 +19,8 @@ class LabRepository(
     private val followed: suspend () -> Set<String>,
     private val clock: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = {},
+    /** False while the user has fablabs.io turned off. */
+    private val enabled: suspend () -> Boolean = { true },
 ) {
     private val mutex = Mutex()
 
@@ -26,6 +28,7 @@ class LabRepository(
 
     /** Never throws: with no network the app goes on with what it has. */
     suspend fun refreshIfDue() = mutex.withLock {
+        if (!enabled()) return@withLock
         val current = store.read()
         val now = clock()
         val checked = current.checkedAt

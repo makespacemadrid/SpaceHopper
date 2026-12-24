@@ -1,6 +1,7 @@
 package com.mks.hackerspaces.ui.explore
 
 import com.mks.hackerspaces.data.catalog.Coordinates
+import com.mks.hackerspaces.data.catalog.Sources
 import com.mks.hackerspaces.data.catalog.coordinates
 import com.mks.hackerspaces.data.catalog.distanceKm
 import com.mks.hackerspaces.data.catalog.fold
@@ -27,6 +28,9 @@ data class ExploreFilter(
 ) {
     val isActive get() = query.isNotBlank() || openNow || favoritesOnly || country != null || kind != null
 }
+
+/** With one source the type filter has nothing to choose between: it is hidden and not applied. */
+fun ExploreFilter.forSources(sources: Sources) = if (sources.both) this else copy(kind = null)
 
 fun Iterable<Space>.filtered(filter: ExploreFilter, favorites: Set<String>): List<Space> {
     val query = filter.query.trim().fold()

@@ -20,6 +20,7 @@ class AppData private constructor(context: Context) {
         remote = HttpSpaceRemote(),
         unsafeSsl = { settings.unsafeSsl.first() },
         followed = settings::followed,
+        enabled = { settings.sources.first().spaceApi },
     )
     /** fablabs.io, apart from the rest: only the app on screen asks for it to be refreshed. */
     val labs = LabRepository(
@@ -27,6 +28,7 @@ class AppData private constructor(context: Context) {
         remote = HttpLabRemote(),
         followed = settings::followed,
         log = ::logLabs,
+        enabled = { settings.sources.first().fablabs },
     )
 
     private fun logLabs(message: String) {

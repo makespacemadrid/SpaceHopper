@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.mks.hackerspaces.data.AppData
+import com.mks.hackerspaces.data.catalog.Sources
 import com.mks.hackerspaces.data.labs.isLabRef
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.data.model.SpaceStatus
@@ -127,8 +128,9 @@ private fun WidgetConfigScreen(
     val mine = remember(favorites, spaces, query) {
         favorites.filterNot(::isLabRef).map { spaces?.get(it) ?: unknownSpace(it) }.filter(::matches).sortedBy { it.name.lowercase() }
     }
-    val others = remember(favorites, directory, query) {
-        directory.orEmpty().filter { it.url !in favorites && matches(it) }
+    val sources by data.settings.sources.collectAsState(initial = Sources())
+    val others = remember(favorites, directory, query, sources) {
+        directory.orEmpty().takeIf { sources.spaceApi }.orEmpty().filter { it.url !in favorites && matches(it) }
     }
 
     Scaffold(

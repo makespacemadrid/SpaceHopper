@@ -83,6 +83,15 @@ class LabsTest {
     }
 
     @Test
+    fun `with fablabs turned off nothing is downloaded and what is stored stays`() = runBlocking {
+        response = LabResponse.Labs(sample(), null)
+        repository().refreshIfDue()
+        now += 30 * DAY
+        LabRepository(store(), { error("asked") }, { emptySet() }, { now }, enabled = { false }).refreshIfDue()
+        assertEquals(3, store().read().labs.size)
+    }
+
+    @Test
     fun `a failure keeps what there was and waits before trying again`() = runBlocking {
         response = LabResponse.Labs(sample(), null)
         repository().refreshIfDue()
