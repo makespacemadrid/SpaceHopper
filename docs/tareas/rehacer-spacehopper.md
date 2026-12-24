@@ -3,33 +3,124 @@ nombre: Rehacer SpaceHopper
 prioridad: P2
 estado: activa
 creada: 2026-12-23
-siguiente: 7
+siguiente: 18
 ---
+
+- [ ] #7 Probar la app nueva en tu teléfono
+  - tipo: prueba
+  - porque: Todo se ha probado solo en emulador; la batería, el reposo y tu lanzador solo se ven en un móvil real
+  - nota: Ya está instalada en tu Pixel la última versión (build/SpaceHopper-iconos-debug.apk), encima de la anterior. 1) Abre la app: si aún no elegiste fuentes (SpaceAPI, fablabs.io), lo pregunta una vez. Tus favoritos deben seguir ahí. 2) «Cerca de mí»: acepta el permiso y comprueba que salen los sitios de tu zona por distancia. 3) Explorar: busca una ciudad y un país. 4) Lista y ficha: los espacios con icono propio de abierto/cerrado lo muestran con un borde verde o rojo; el resto, el símbolo de siempre. 5) Mapa: de lejos agrupa; al acercarte a una región salen los sitios sueltos. Con icono propio: círculo verde si está abierto, cuadrado rojo si está cerrado. Sin él: logo con el estado en la esquina. Mira si se mueve con fluidez y si aciertas al tocar marcadores que se pisan. 6) Ajustes > Fuentes de datos: apaga una y otra y mira que cambian la lista y el mapa. 7) Añade los tres widgets (tarjeta, icono, favoritos): muestran estado y hora. 8) Deja el móvil quieto unas horas, enciéndelo: los widgets deben actualizarse solos al poco. 9) Activa la campana de un espacio y espera a que abra o cierre: debe llegar un aviso.
+  - prueba: #4, #5, #6, #9, #10, #11, #12, #13, #14, #15, #17
+  - donde: teléfono Android
+  - actualizada: 2026-12-24
+- [x] #13 Que los grupos del mapa cuenten también los fablabs
+  - complejidad: baja
+  - porque: Un grupo con hackerspaces y fablabs solo cuenta los primeros: España parece tener un único sitio
+  - comprobar: Un grupo mixto muestra los abiertos y el total de sitios; tests, lint y build pasan y las capturas lo enseñan en claro y oscuro
+  - zona: app/src/main/java/com/mks/hackerspaces/ui/map
+  - nota: En master (2e14f85). Tests, lint y build repetidos: 105 tests, 0 fallos, lint 0 errores. Captura en claro revisada: España muestra «0/1 +37». El modo oscuro lo comprobó el coder en emulador. Sin probar en teléfono real.
+  - por: fulcrum:0a8b22fb-e948-4635-bf75-6081a7a38f6a
+  - hecho: 2026-12-24 · 2e14f85
+  - actualizada: 2026-12-24
+- [x] #14 Que el mapa separe los sitios antes y muestre el logo de cada espacio
+  - complejidad: media
+  - porque: Ahora hay que acercarse mucho para ver sitios sueltos, y todos los espacios se ven iguales
+  - comprobar: A escala de ciudad y región se ven sitios sueltos con su logo y su estado; el mapa sigue fluido y sin red usa los logos guardados o el símbolo actual
+  - zona: app/src/main/java/com/mks/hackerspaces/ui/map, docs/DECISIONS/0005-mapa.md
+  - nota: Integrado sobre 4f34989. Tests, lint y build repetidos con --rerun-tasks sobre el resultado unido: exit 0, 123 tests, 0 fallos, 0 errores de lint. Diff y dos capturas revisados. Sin probar en el Pixel.
+  - por: fulcrum:bc9d997a-b0cb-445a-9089-cc5337b15d4d
+  - hecho: 2026-12-24 · b1317b7 b5a3673
+  - actualizada: 2026-12-24
+- [x] #15 Elegir las fuentes la primera vez que se abre la app
+  - complejidad: baja
+  - porque: La elección entre SpaceAPI y fablabs.io solo está en Ajustes y es fácil no verla
+  - comprobar: El selector sale una sola vez, lo elegido se guarda y se ve igual en Ajustes, y fablabs.io no se descarga hasta elegirlo
+  - zona: app/src/main/java/com/mks/hackerspaces/ui, app/src/main/java/com/mks/hackerspaces/data/local
+  - nota: En master (4f34989). Repetidos tests, lint y build: 114 tests, 0 fallos, lint 0 errores. Código y captura en claro revisados. Las pruebas en emulador (instalación limpia, actualización, widget) son del coder. Sin probar en teléfono real.
+  - por: fulcrum:0a8b22fb-e948-4635-bf75-6081a7a38f6a
+  - hecho: 2026-12-24 · 4f34989
+  - actualizada: 2026-12-24
+- [ ] #16 Que tocar un widget abra el espacio aunque la app esté en Ajustes
+  - estado: borrador
+  - complejidad: baja
+  - porque: Si la app se quedó en Ajustes, al tocar un widget siguen delante los Ajustes y no se ve el espacio
+  - nota: Fallo anterior al selector, encontrado por el coder al probarlo. Aprobarlo implica un arreglo pequeño en la pantalla principal.
+  - actualizada: 2026-12-24
+- [x] #17 Mostrar el icono de abierto/cerrado propio de cada espacio
+  - complejidad: media
+  - porque: Unos 80 espacios publican en SpaceAPI sus propios iconos de abierto y cerrado, y el usuario quiere verlos en vez del genérico
+  - comprobar: Tests, lint y build pasan; capturas de lista, ficha y mapa con iconos propios, y con el genérico cuando falta, falla o el dato es antiguo
+  - zona: app/src/main/java/com/mks/hackerspaces/ui, docs
+  - nota: Tests, lint y build repetidos con --rerun-tasks: exit 0, 128 tests, 0 fallos, 0 errores de lint. Diff y dos capturas revisados. Instalado en el Pixel (móvil bloqueado, sin ver en pantalla).
+  - por: fulcrum:1bb85b7b-c873-423f-8d6c-e32f9b6c0169
+  - hecho: 2026-12-24 · 8a08ed0 611a0b3
+  - actualizada: 2026-12-24
 
 ## #1 Rehacer SpaceHopper por fases
 - porque: La app carga los datos de forma ineficiente, gasta batería con los widgets y su diseño y su mapa se han quedado cortos
 
-- [ ] #2 Cargar todos los espacios de una vez y guardarlos en el móvil
-  - estado: en_curso
+- [x] #2 Cargar todos los espacios de una vez y guardarlos en el móvil
   - porque: Hoy hace hasta 200 peticiones para el mapa y sin red no muestra nada
+  - nota: Integrado en master. Código revisado y 28 tests + build repetidos sin fallos. Funcionamiento en emulador según el coder; sin probar en móvil real.
   - por: fulcrum:0a8b22fb-e948-4635-bf75-6081a7a38f6a
+  - hecho: 2026-12-23 · 97e4624
   - actualizada: 2026-12-23
 - [x] #3 Investigar qué permite Android para refrescar widgets y comparar mapas
   - porque: Hay que saberlo antes de rehacer los widgets y el mapa
   - nota: Informe en docs/investigacion/widgets-y-mapa.md. Contrastado: osmdroid archivado, MapLibre 13.8.1, estilos de OpenFreeMap (200), métricas de widgets cada hora y updatePeriodMillis con WAKEUP en el código de Android 17. Nada probado en un móvil.
   - hecho: 2026-12-23
   - actualizada: 2026-12-23
-- [ ] #4 Rediseñar las pantallas y mostrar los datos nuevos de cada espacio
+- [x] #4 Rediseñar las pantallas y mostrar los datos nuevos de cada espacio
   - porque: Mejora la estética y aprovecha mensajes, calendarios, contactos y sensores que hoy se ignoran
-  - espera: #2
+  - nota: En master (1a91619). testDebugUnitTest y assembleDebug repetidos: 43 tests, 0 fallos. Capturas de inicio, lista y detalle revisadas. Lint según el coder: 0 errores. Sin probar en teléfono real.
+  - por: fulcrum:0a8b22fb-e948-4635-bf75-6081a7a38f6a
+  - hecho: 2026-12-23 · 1a91619
   - actualizada: 2026-12-23
-- [ ] #5 Rehacer el mapa con agrupación y ficha de cada espacio
+- [x] #5 Rehacer el mapa con agrupación y ficha de cada espacio
   - porque: Con unos 210 espacios, los puntos sueltos se amontonan y dicen poco
-  - espera: #2
+  - nota: En master (1a91619). testDebugUnitTest y assembleDebug repetidos: 43 tests, 0 fallos. Capturas del mapa claro y de la ficha en oscuro revisadas. "Cerca de mí" sin comprobar con una posición correcta. Sin probar en teléfono real.
   - ref: docs/investigacion/widgets-y-mapa.md
+  - por: fulcrum:0a8b22fb-e948-4635-bf75-6081a7a38f6a
+  - hecho: 2026-12-23 · 1a91619
   - actualizada: 2026-12-23
-- [ ] #6 Rehacer los widgets sin consultas periódicas en segundo plano
+- [x] #6 Rehacer los widgets sin consultas periódicas en segundo plano
   - porque: Evita gastar batería cuando nadie mira el widget
-  - espera: #2
+  - nota: En master (e9966dc). Repetido por mí con --rerun-tasks: testDebugUnitTest, lintDebug y assembleDebug, salida 0, 59 tests sin fallos, lint 0 errores y 34 avisos. Código de alarma, avisos y modelo leído; tres capturas vistas. Las medidas en emulador (Doze, reinicio, sin red, notificación) son del coder y anteriores al rebase. Sin probar en teléfono real.
   - ref: docs/investigacion/widgets-y-mapa.md
+  - por: fulcrum:0a8b22fb-e948-4635-bf75-6081a7a38f6a
+  - hecho: 2026-12-23 · 121df1a 0a457bf 8298e46 73ec90c a238a4b aa4ade8 2c17de5 cef2ce3 e9966dc
   - actualizada: 2026-12-23
+
+## #8 Más espacios y encontrarlos por cercanía, ciudad o país
+- porque: SpaceAPI solo tiene unos 210 espacios y no hay forma directa de ver los que quedan cerca
+
+- [x] #9 Añadir los fablabs de fablabs.io sin repetir los que ya están en SpaceAPI
+  - complejidad: alta
+  - porque: Suma unos 2.300 sitios a los 210 actuales; sin unir duplicados, algunos saldrían dos veces
+  - comprobar: Tests de fusión con los duplicados reales y con los falsos parecidos; app con ambas fuentes en emulador
+  - nota: En master (469429d). Tests, lint y build repetidos: 105 tests, 0 fallos, lint 0 errores. Leída la regla de duplicados y la descarga. Los 13 duplicados unidos y los tiempos en emulador son del coder. Sin probar en teléfono real.
+  - por: fulcrum:e1331ec7-ef65-4937-be92-956016d5c856
+  - hecho: 2026-12-24 · 44c8825 bc53dd3 da079f6
+  - actualizada: 2026-12-24
+- [x] #10 Buscar espacios por ciudad o país
+  - complejidad: media
+  - porque: Con miles de espacios hace falta acotar por lugar, también escribiendo el país en español
+  - comprobar: Tests: ciudad con y sin acentos, país en español e inglés, en ambas fuentes
+  - nota: En master (469429d). 105 tests, 0 fallos. Captura de la búsqueda «madrid» revisada. Sin probar en teléfono real.
+  - hecho: 2026-12-24 · 263c8dd
+  - actualizada: 2026-12-24
+- [x] #11 Sección «Cerca de mí» con los espacios ordenados por distancia
+  - complejidad: media
+  - porque: Ahora la distancia solo se usa para encuadrar el mapa
+  - comprobar: Tests del orden y captura en emulador con una posición simulada; después, en el Pixel
+  - nota: En master (469429d). 105 tests, 0 fallos. Código de posición y captura revisados. El GPS y los diálogos de permiso reales quedan para el teléfono.
+  - hecho: 2026-12-24 · 470c2bb 37042c6
+  - actualizada: 2026-12-24
+- [x] #12 Elegir en Ajustes si se usan SpaceAPI, fablabs.io o ambas
+  - complejidad: media
+  - porque: Quien solo quiera hackerspaces con estado, o solo fablabs, no tiene por qué ver el resto
+  - comprobar: Tests con cada combinación de fuentes; favoritos, campanas y widgets se conservan al apagar una
+  - nota: En master (469429d). 105 tests, 0 fallos. Código y captura de Ajustes revisados. Sin probar en teléfono real.
+  - por: fulcrum:0a8b22fb-e948-4635-bf75-6081a7a38f6a
+  - hecho: 2026-12-24 · fcc2dab
+  - actualizada: 2026-12-24
