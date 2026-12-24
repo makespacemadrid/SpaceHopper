@@ -45,6 +45,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,9 +71,9 @@ import com.mks.hackerspaces.ui.components.StatusGlyph
 import com.mks.hackerspaces.ui.dataAge
 import com.mks.hackerspaces.ui.detail.geoUri
 import com.mks.hackerspaces.ui.detail.openUri
-import com.mks.hackerspaces.ui.explore.Coordinates
+import com.mks.hackerspaces.data.catalog.Coordinates
 import com.mks.hackerspaces.ui.explore.SpaceRow
-import com.mks.hackerspaces.ui.explore.coordinates
+import com.mks.hackerspaces.data.catalog.coordinates
 import com.mks.hackerspaces.ui.explore.nearest
 import com.mks.hackerspaces.ui.label
 import com.mks.hackerspaces.ui.rememberIsOnline
@@ -85,6 +86,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+private val EMPTY_GEOJSON = spacesGeoJson(emptyList())
 
 /** osmdroid, the previous map library, left its tiles behind on upgraded phones. */
 private suspend fun forgetOldMapCache(context: Context) = withContext(Dispatchers.IO) {
@@ -117,7 +120,10 @@ fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) 
             unknown = status.unknown.main.toArgb(),
         )
     }
-    val geoJson = remember(spaces) { spacesGeoJson(spaces) }
+    // Thousands of points: not on the main thread
+    val geoJson by produceState<String?>(null, spaces) {
+        value = withContext(Dispatchers.Default) { spacesGeoJson(spaces) }
+    }
     val saved = remember { CameraStore(context).load() }
     // Without a saved camera, wait for the favorites before choosing where to open
     val framing = saved ?: mySpaces?.let { mine -> initialFraming(null, mine.mapNotNull { it.coordinates }) }
@@ -158,7 +164,7 @@ fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) 
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = Space4.s)) {
         SpaceMap(
-            geoJson = geoJson,
+            geoJson = geoJson ?: EMPTY_GEOJSON,
             palette = palette,
             dark = dark,
             framing = framing,
@@ -298,7 +304,7 @@ private fun SpaceSummary(space: Space, isFavorite: Boolean, viewModel: SpaceView
                 )
             }
             FavoriteButton(space.name, isFavorite) { viewModel.toggleFavorite(space.url) }
-            BellButton(space.name, bell.isOn(space.url)) { bell.toggle(space.url) }
+            if (space.publishesStatus) BellButton(space.name, bell.isOn(space.url)) { bell.toggle(space.url) }
         }
         space.data?.state?.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         space.data?.location?.address?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }

@@ -9,7 +9,9 @@ import com.mks.hackerspaces.data.model.SpaceStatus
  * is told apart from both a current one and from not knowing.
  */
 enum class MarkerState {
-    OPEN, CLOSED, UNKNOWN, STALE_OPEN, STALE_CLOSED;
+    OPEN, CLOSED, UNKNOWN, STALE_OPEN, STALE_CLOSED,
+    /** A fablab that is only listed: it never says whether it is open, which is not a fault. */
+    NO_STATUS;
 
     val isOpenNow get() = this == OPEN
     val isStale get() = this == STALE_OPEN || this == STALE_CLOSED
@@ -17,6 +19,7 @@ enum class MarkerState {
 
 val Space.markerState: MarkerState
     get() {
+        if (!publishesStatus) return MarkerState.NO_STATUS
         val stale = freshness != Freshness.FRESH
         return when (status) {
             SpaceStatus.OPEN -> if (stale) MarkerState.STALE_OPEN else MarkerState.OPEN

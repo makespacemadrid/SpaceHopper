@@ -9,6 +9,10 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import com.mks.hackerspaces.SpaceWidgets
 import com.mks.hackerspaces.data.AppData
 import com.mks.hackerspaces.data.SpaceRepository
+import com.mks.hackerspaces.data.catalog.Catalog
+import com.mks.hackerspaces.data.catalog.CatalogBuilder
+import com.mks.hackerspaces.data.labs.Lab
+import com.mks.hackerspaces.data.labs.isLabRef
 import com.mks.hackerspaces.data.local.statusDataStore
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.data.unknownSpace
@@ -25,6 +29,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,18 +48,30 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
 
     val sync = repository.sync
 
-    /** Null until the stored data has been read. */
-    val directory: StateFlow<List<Space>?> = repository.directory.share(null)
+    private val catalogBuilder = CatalogBuilder()
+
+    /** The SpaceAPI side: the directory plus any favorite no longer listed in it. */
+    private val apiSpaces = combine(repository.directory, favorites, repository.spaces) { listed, favorites, spaces ->
+        val urls = listed.mapTo(HashSet()) { it.url }
+        listed + favorites.filter { it !in urls && !isLabRef(it) }.map { spaces[it] ?: unknownSpace(it) }
+    }.distinctUntilChanged()
+
+    /** Both sources joined. Null while loading; SpaceAPI never waits for the labs. */
+    private val catalog: StateFlow<Catalog?> = combine(
+        apiSpaces,
+        data.labs.labs.map<List<Lab>, List<Lab>?> { it }.onStart { emit(null) },
+        catalogBuilder::build,
+    ).onEach(::followMergedFavorites).flowOn(Dispatchers.Default).share(null)
+
+    /** Every place, SpaceAPI spaces and fablabs. Null while loading. */
+    val allSpaces: StateFlow<List<Space>?> = catalog.map { it?.places }.share(null)
 
     /** Favorites, including those we know nothing about so they can still be managed. Null while loading. */
-    val mySpaces: StateFlow<List<Space>?> = combine(favorites, repository.spaces) { favorites, spaces ->
-        favorites.map { spaces[it] ?: unknownSpace(it) }
-    }.share(null)
-
-    /** The directory plus any favorite no longer listed in it. Null while loading. */
-    val allSpaces: StateFlow<List<Space>?> = combine(repository.directory, mySpaces) { listed, mine ->
-        val urls = listed.mapTo(HashSet()) { it.url }
-        listed + mine.orEmpty().filter { it.url !in urls }
+    val mySpaces: StateFlow<List<Space>?> = combine(favorites, catalog) { favorites, catalog ->
+        if (catalog == null) return@combine null
+        favorites.mapNotNull { id ->
+            catalog[id] ?: if (!isLabRef(id)) unknownSpace(id) else null
+        }.distinctBy { it.url }
     }.share(null)
 
     private val _exploreFilter = MutableStateFlow(ExploreFilter())
@@ -70,8 +88,8 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     private val selectedUrl = MutableStateFlow<String?>(null)
 
     /** The space in the detail screen, following its data as it changes. */
-    val selectedSpace: StateFlow<Space?> = combine(selectedUrl, repository.spaces) { url, spaces ->
-        url?.let { spaces[it] ?: unknownSpace(it) }
+    val selectedSpace: StateFlow<Space?> = combine(selectedUrl, catalog, repository.spaces) { url, catalog, spaces ->
+        url?.let { catalog?.get(it) ?: spaces[it] ?: unknownSpace(it) }
     }.share(null)
 
     private val refreshing = MutableStateFlow(0)
@@ -91,6 +109,15 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     fun onForeground() {
         viewModelScope.launch { repository.sync() }
         viewModelScope.launch { refreshFavorites(SpaceRepository.FOLLOWED_MAX_AGE_MS) }
+        // Only here: never from a widget or in the background. Does nothing for a week
+        viewModelScope.launch { data.labs.refreshIfDue() }
+    }
+
+    /** A favorite fablab that is now known to be a SpaceAPI space follows it. */
+    private suspend fun followMergedFavorites(catalog: Catalog) {
+        val saved = favorites.first()
+        val replaced = saved.mapNotNull { id -> catalog.merged[id]?.let { id to it } }.toMap()
+        if (replaced.isNotEmpty()) settings.replaceFavorites(replaced)
     }
 
     fun refreshMySpaces() {
@@ -171,6 +198,7 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Turns a space's bell on. The caller has already made sure notifications are allowed. */
     fun watch(spaceUrl: String) {
+        if (isLabRef(spaceUrl)) return
         viewModelScope.launch {
             val context = getApplication<Application>()
             // Forget what was seen long ago, or it would be reported as a change right away

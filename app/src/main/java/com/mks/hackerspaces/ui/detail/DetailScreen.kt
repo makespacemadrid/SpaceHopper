@@ -67,7 +67,7 @@ import com.mks.hackerspaces.ui.components.BellButton
 import com.mks.hackerspaces.ui.components.FavoriteButton
 import com.mks.hackerspaces.ui.components.StatusGlyph
 import com.mks.hackerspaces.ui.dataAge
-import com.mks.hackerspaces.ui.explore.coordinates
+import com.mks.hackerspaces.data.catalog.coordinates
 import com.mks.hackerspaces.ui.label
 import com.mks.hackerspaces.ui.markerState
 import com.mks.hackerspaces.ui.relativeTime
@@ -135,20 +135,28 @@ fun SpaceDetailScreen(space: Space, viewModel: SpaceViewModel, onBack: () -> Uni
                 },
                 actions = {
                     FavoriteButton(space.name, space.url in favorites) { viewModel.toggleFavorite(space.url) }
-                    BellButton(space.name, bell.isOn(space.url)) { bell.toggle(space.url) }
-                    WidgetMenu(space)
+                    // Without status there is nothing to notify or to put in a widget
+                    if (space.publishesStatus) {
+                        BellButton(space.name, bell.isOn(space.url)) { bell.toggle(space.url) }
+                        WidgetMenu(space)
+                    }
                 },
             )
         },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = { viewModel.refreshDetail(space.url) },
-            modifier = Modifier.padding(padding).fillMaxSize(),
-        ) {
+        val content: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 DetailContent(space, viewModel)
             }
+        }
+        if (space.publishesStatus) {
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = { viewModel.refreshDetail(space.url) },
+                modifier = Modifier.padding(padding).fillMaxSize(),
+            ) { content() }
+        } else {
+            Box(Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 }
@@ -232,6 +240,7 @@ private fun DetailContent(space: Space, viewModel: SpaceViewModel) {
     ) {
         item { StatusHero(space) }
         item { Place(space) }
+        item { About(space) }
         if (readings.isNotEmpty()) {
             item { SectionTitle(R.string.section_sensors) }
             item { Readings(readings) }
@@ -240,6 +249,23 @@ private fun DetailContent(space: Space, viewModel: SpaceViewModel) {
             item { SectionTitle(title) }
             entries.forEach { entry -> item { EntryRow(entry) } }
         }
+        item { SectionTitle(R.string.section_source) }
+        if (space.publishesStatus) item { EntryRow(Entry(stringResource(R.string.source_spaceapi), space.url, safeUri(space.url))) }
+        space.lab?.let { lab ->
+            item { EntryRow(Entry(stringResource(R.string.source_fablabs), lab.page, safeUri(lab.page))) }
+        }
+    }
+}
+
+/** What fablabs.io says about the place, as plain text. */
+@Composable
+private fun About(space: Space) {
+    val lab = space.lab ?: return
+    val paragraphs = listOfNotNull(lab.blurb, lab.description).distinct()
+    if (paragraphs.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = Space4.l), verticalArrangement = Arrangement.spacedBy(Space4.s)) {
+        SectionTitle(R.string.section_about, Modifier)
+        paragraphs.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -251,6 +277,7 @@ private fun StatusHero(space: Space) {
     val tone = when (state) {
         com.mks.hackerspaces.ui.MarkerState.OPEN -> colors.open
         com.mks.hackerspaces.ui.MarkerState.CLOSED -> colors.closed
+        com.mks.hackerspaces.ui.MarkerState.NO_STATUS -> colors.listed
         else -> colors.unknown
     }
     Surface(
@@ -264,7 +291,11 @@ private fun StatusHero(space: Space) {
                 StatusGlyph(state, size = 56.dp)
                 Spacer(Modifier.width(Space4.l))
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(state.label), style = MaterialTheme.typography.displaySmall)
+                    Text(
+                        stringResource(state.label),
+                        style = if (space.publishesStatus) MaterialTheme.typography.displaySmall
+                        else MaterialTheme.typography.headlineSmall,
+                    )
                     since(space)?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
                 }
                 webImage(space.data?.logo)?.let {
@@ -323,12 +354,12 @@ private fun Place(space: Space) {
 }
 
 @Composable
-private fun SectionTitle(title: Int) {
+private fun SectionTitle(title: Int, modifier: Modifier = Modifier.padding(horizontal = Space4.l)) {
     Text(
         stringResource(title),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = Space4.l, end = Space4.l, top = Space4.xl, bottom = Space4.xs).semantics { heading() },
+        modifier = modifier.padding(top = Space4.xl, bottom = Space4.xs).semantics { heading() },
     )
 }
 

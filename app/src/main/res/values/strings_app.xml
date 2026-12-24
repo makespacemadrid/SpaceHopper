@@ -118,4 +118,24 @@
     <string name="settings_notifications_text">Get notified when the spaces you follow (bell icon) open or close.</string>
     <string name="settings_ssl_title">Allow unsafe SSL</string>
     <string name="settings_ssl_text">Accept invalid or self-signed certificates. Only enable it if a space you follow fails to load: connections to every space will no longer be verified.</string>
+    <string name="status_none">Fablab · no live status</string>
+    <string name="kind_fablab">Fablab</string>
+    <string name="kind_hackerspace">Hackerspace</string>
+    <string name="kind_both">Hackerspace and fablab</string>
+    <string name="source_fablabs">Data from fablabs.io</string>
+    <string name="source_spaceapi">Data from SpaceAPI</string>
+    <string name="section_source">Source</string>
+    <string name="section_about">About</string>
+    <string name="filter_kind">Type</string>
+    <string name="filter_all_kinds">All places</string>
+    <string name="filter_hackerspaces">Hackerspaces and makerspaces</string>
+    <string name="filter_fablabs">Fablabs</string>
+    <plurals name="widget_without_status">
+        <item quantity="one">%1$d favorite, no live status</item>
+        <item quantity="other">%1$d favorites, no live status</item>
+    </plurals>
+    <plurals name="home_summary_no_status">
+        <item quantity="one">%1$d favorite place</item>
+        <item quantity="other">%1$d favorite places</item>
+    </plurals>
 </resources>

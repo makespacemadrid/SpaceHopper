@@ -175,6 +175,18 @@ class SpaceRepositoryTest {
     }
 
     @Test
+    fun `a favorite fablab is never queried nor stored`() = runBlocking {
+        online()
+        val repository = repository()
+        repository.sync()
+        assertTrue(repository.refresh("fablabs:1").isFailure)
+        repository.refreshAll(listOf("fablabs:1", "fablabs:2"))
+        assertTrue(remote.spaceCalls.isEmpty())
+        assertNull(repository.lastAttempt("fablabs:1"))
+        assertEquals(setOf(A, B), repository.spaces.first().keys)
+    }
+
+    @Test
     fun `a damaged cache file is ignored and rewritten`() = runBlocking {
         file.writeText("""{"version": 1, "spaces": [{"url""")
         online()

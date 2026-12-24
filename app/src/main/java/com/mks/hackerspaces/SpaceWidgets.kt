@@ -43,6 +43,7 @@ import coil3.request.allowHardware
 import coil3.request.bitmapConfig
 import coil3.toBitmap
 import com.mks.hackerspaces.data.AppData
+import com.mks.hackerspaces.data.labs.isLabRef
 import com.mks.hackerspaces.data.local.Settings
 import com.mks.hackerspaces.data.remote.HttpClients
 import kotlinx.coroutines.FlowPreview
@@ -136,7 +137,8 @@ object SpaceWidgets {
     suspend fun shownSpaces(context: Context, widgets: List<PlacedWidget>): Set<String> {
         val urls = widgets.mapNotNull { it.url }.toSet()
         return if (widgets.none { it.kind == WidgetKind.FAVORITES }) urls
-        else urls + AppData.get(context).settings.favorites.first()
+        // Favorite fablabs have no status to ask for
+        else urls + AppData.get(context).settings.favorites.first().filterNot(::isLabRef)
     }
 
     /** Redraws every widget with what the repository holds now. */

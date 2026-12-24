@@ -1,6 +1,10 @@
 package com.mks.hackerspaces.data
 
 import android.content.Context
+import android.util.Log
+import com.mks.hackerspaces.data.labs.HttpLabRemote
+import com.mks.hackerspaces.data.labs.LabRepository
+import com.mks.hackerspaces.data.labs.LabStore
 import com.mks.hackerspaces.data.local.Settings
 import com.mks.hackerspaces.data.local.SnapshotStore
 import com.mks.hackerspaces.data.remote.HttpSpaceRemote
@@ -17,6 +21,17 @@ class AppData private constructor(context: Context) {
         unsafeSsl = { settings.unsafeSsl.first() },
         followed = settings::followed,
     )
+    /** fablabs.io, apart from the rest: only the app on screen asks for it to be refreshed. */
+    val labs = LabRepository(
+        store = LabStore(File(context.noBackupFilesDir, "fablabs.json"), log = ::logLabs),
+        remote = HttpLabRemote(),
+        followed = settings::followed,
+        log = ::logLabs,
+    )
+
+    private fun logLabs(message: String) {
+        Log.i("Fablabs", message)
+    }
 
     companion object {
         @Volatile private var instance: AppData? = null

@@ -37,6 +37,16 @@ internal val MarkerState.label: Int
         MarkerState.UNKNOWN -> R.string.status_unknown
         MarkerState.STALE_OPEN -> R.string.status_stale_open
         MarkerState.STALE_CLOSED -> R.string.status_stale_closed
+        MarkerState.NO_STATUS -> R.string.status_none
+    }
+
+/** What kind of place it is, by where it is registered. */
+@get:StringRes
+internal val Space.kindLabel: Int
+    get() = when {
+        !publishesStatus -> R.string.kind_fablab
+        lab != null -> R.string.kind_both
+        else -> R.string.kind_hackerspace
     }
 
 /** "3 minutes ago", or "just now" rather than "0 minutes ago". */
@@ -61,6 +71,7 @@ internal fun since(space: Space): String? {
 /** How old what we show about a space is. */
 @Composable
 internal fun dataAge(space: Space): String {
+    if (!space.publishesStatus) return stringResource(R.string.source_fablabs)
     if (space.freshness == Freshness.NO_DATA) {
         return stringResource(if (space.refreshFailed) R.string.data_none_unreachable else R.string.data_none)
     }

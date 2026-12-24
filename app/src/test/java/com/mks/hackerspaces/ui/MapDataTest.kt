@@ -1,8 +1,8 @@
 package com.mks.hackerspaces.ui
 
 import com.google.gson.JsonParser
+import com.mks.hackerspaces.data.catalog.Coordinates
 import com.mks.hackerspaces.data.model.Freshness
-import com.mks.hackerspaces.ui.explore.Coordinates
 import com.mks.hackerspaces.ui.map.Framing
 import com.mks.hackerspaces.ui.map.initialFraming
 import com.mks.hackerspaces.ui.map.spacesGeoJson
@@ -33,10 +33,19 @@ class MapDataTest {
         )
         assertEquals(listOf(1, 0, 0, 0), properties.map { it["open"].asInt })
         assertEquals(listOf(1, 0, 1, 0), properties.map { it["fresh"].asInt })
+        assertEquals(listOf(1, 1, 1, 1), properties.map { it["status"].asInt })
         // GeoJSON order is longitude, latitude
         val coordinates = features[2].getAsJsonObject("geometry").getAsJsonArray("coordinates")
         assertEquals(151.0, coordinates[0].asDouble, 0.0)
         assertEquals(-33.0, coordinates[1].asDouble, 0.0)
+    }
+
+    @Test
+    fun `a fablab does not count as closed and draws under the open ones`() {
+        val json = JsonParser.parseString(spacesGeoJson(listOf(space(url = "fablabs:1", lat = 1.0, lon = 2.0))))
+        val properties = json.asJsonObject.getAsJsonArray("features")[0].asJsonObject.getAsJsonObject("properties")
+        assertEquals("marker-no_status", properties["marker"].asString)
+        assertEquals(listOf(0, 0, 0, 0), listOf("open", "fresh", "status", "rank").map { properties[it].asInt })
     }
 
     @Test

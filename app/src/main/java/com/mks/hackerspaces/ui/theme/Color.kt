@@ -73,16 +73,24 @@ internal val DarkColors = darkColorScheme(
 data class StatusTone(val main: Color, val onMain: Color, val container: Color, val onContainer: Color)
 
 @Immutable
-data class StatusColors(val open: StatusTone, val closed: StatusTone, val unknown: StatusTone)
+data class StatusColors(
+    val open: StatusTone,
+    val closed: StatusTone,
+    val unknown: StatusTone,
+    /** A place that publishes no status: not one of the status colours. */
+    val listed: StatusTone,
+)
 
 internal val LightStatusColors = StatusColors(
     open = StatusTone(Color(0xFF12713F), Color(0xFFFFFFFF), Color(0xFFD2F3DF), Color(0xFF00391C)),
     closed = StatusTone(Color(0xFFB3261E), Color(0xFFFFFFFF), Color(0xFFFFDAD6), Color(0xFF410002)),
     unknown = StatusTone(Color(0xFF5E5C70), Color(0xFFFFFFFF), Color(0xFFE5E2F0), Color(0xFF242234)),
+    listed = StatusTone(Color(0xFF4B3FBF), Color(0xFFFFFFFF), Color(0xFFE4DFFF), Color(0xFF15067A)),
 )
 
 internal val DarkStatusColors = StatusColors(
     open = StatusTone(Color(0xFF6FDD9C), Color(0xFF00391C), Color(0xFF0E4A2A), Color(0xFFC1F5D4)),
     closed = StatusTone(Color(0xFFFF9C92), Color(0xFF4A0704), Color(0xFF6E1B16), Color(0xFFFFDAD6)),
     unknown = StatusTone(Color(0xFFAFADC2), Color(0xFF1C1B29), Color(0xFF32303F), Color(0xFFE5E2F0)),
+    listed = StatusTone(Color(0xFFC6BFFF), Color(0xFF1E0E8E), Color(0xFF2C2670), Color(0xFFE4DFFF)),
 )

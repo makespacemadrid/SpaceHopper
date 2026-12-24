@@ -1,5 +1,6 @@
 package com.mks.hackerspaces.data
 
+import com.mks.hackerspaces.data.labs.isLabRef
 import com.mks.hackerspaces.data.local.SnapshotStore
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.data.remote.SpaceRemote
@@ -106,6 +107,8 @@ class SpaceRepository(
      * considered good enough and nothing is requested.
      */
     suspend fun refresh(url: String, maxAgeMs: Long? = null): Result<Space> {
+        // A favorite fablab is not an endpoint: never requested, never stored as failed
+        if (isLabRef(url)) return Result.failure(IllegalArgumentException("$url publishes no status"))
         if (maxAgeMs != null) {
             val stored = store.read().spaces[url]
             val age = stored?.dataAt?.let { clock() - it }

@@ -118,4 +118,24 @@
     <string name="settings_notifications_text">Recibe un aviso cuando abran o cierren los espacios que sigues (icono de la campana).</string>
     <string name="settings_ssl_title">Permitir SSL no seguro</string>
     <string name="settings_ssl_text">Acepta certificados no válidos o autofirmados. Actívalo solo si un espacio que sigues no carga: dejarán de verificarse las conexiones con todos los espacios.</string>
+    <string name="status_none">Fablab · no publica estado</string>
+    <string name="kind_fablab">Fablab</string>
+    <string name="kind_hackerspace">Hackerspace</string>
+    <string name="kind_both">Hackerspace y fablab</string>
+    <string name="source_fablabs">Datos de fablabs.io</string>
+    <string name="source_spaceapi">Datos de SpaceAPI</string>
+    <string name="section_source">Fuente</string>
+    <string name="section_about">Acerca de</string>
+    <string name="filter_kind">Tipo</string>
+    <string name="filter_all_kinds">Todos los sitios</string>
+    <string name="filter_hackerspaces">Hackerspaces y makerspaces</string>
+    <string name="filter_fablabs">Fablabs</string>
+    <plurals name="widget_without_status">
+        <item quantity="one">%1$d favorito no publica estado</item>
+        <item quantity="other">%1$d favoritos no publican estado</item>
+    </plurals>
+    <plurals name="home_summary_no_status">
+        <item quantity="one">%1$d sitio favorito</item>
+        <item quantity="other">%1$d sitios favoritos</item>
+    </plurals>
 </resources>

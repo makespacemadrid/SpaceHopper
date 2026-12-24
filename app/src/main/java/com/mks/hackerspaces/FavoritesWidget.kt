@@ -35,6 +35,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.mks.hackerspaces.data.AppData
+import com.mks.hackerspaces.data.labs.isLabRef
 import kotlinx.coroutines.flow.first
 
 /** The favourite spaces, open ones first. A row opens that space; the button refreshes them all. */
@@ -51,8 +52,11 @@ class FavoritesWidget : GlanceAppWidget() {
             val online = SpaceWidgets.isOnline(context)
             val now = System.currentTimeMillis()
             GlanceTheme {
+                // A status board: fablabs that publish none are only counted
+                val (unlisted, followed) = favorites.partition(::isLabRef)
                 FavoritesList(
-                    favoritesOrder(favorites.map { spaceView(it, spaces[it], null, loadingSince, online, now) })
+                    favoritesOrder(followed.map { spaceView(it, spaces[it], null, loadingSince, online, now) }),
+                    withoutStatus = unlisted.size,
                 )
             }
         }
@@ -65,7 +69,7 @@ class FavoritesWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun FavoritesList(views: List<SpaceView>) {
+private fun FavoritesList(views: List<SpaceView>, withoutStatus: Int) {
     val context = LocalContext.current
     Column(modifier = widgetSurface(actionStartActivity(SpaceWidgets.openIntent(context))).padding(horizontal = 8.dp)) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -81,7 +85,8 @@ private fun FavoritesList(views: List<SpaceView>) {
         if (views.isEmpty()) {
             Box(modifier = GlanceModifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    context.getString(R.string.widget_favorites_empty),
+                    if (withoutStatus == 0) context.getString(R.string.widget_favorites_empty)
+                    else context.resources.getQuantityString(R.plurals.widget_without_status, withoutStatus, withoutStatus),
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
                         fontSize = 12.sp,
@@ -93,6 +98,13 @@ private fun FavoritesList(views: List<SpaceView>) {
         } else {
             LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
                 items(views, itemId = { it.url.hashCode().toLong() }) { SpaceRow(it) }
+                if (withoutStatus > 0) item {
+                    Text(
+                        context.resources.getQuantityString(R.plurals.widget_without_status, withoutStatus, withoutStatus),
+                        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                        modifier = GlanceModifier.padding(horizontal = 4.dp, vertical = 5.dp),
+                    )
+                }
             }
         }
     }

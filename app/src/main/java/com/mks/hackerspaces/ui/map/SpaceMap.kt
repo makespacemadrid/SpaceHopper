@@ -25,7 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mks.hackerspaces.ui.MarkerState
-import com.mks.hackerspaces.ui.explore.Coordinates
+import com.mks.hackerspaces.data.catalog.Coordinates
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -55,6 +55,7 @@ import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.symbolSortKey
 import org.maplibre.android.style.layers.PropertyFactory.textAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.textColor
 import org.maplibre.android.style.layers.PropertyFactory.textField
@@ -127,6 +128,7 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
     MarkerState.entries.forEach { addImage(markerImage(it), markerBitmap(it, palette, density)) }
     (0..RING_STEPS).forEach { addImage(ringImage(it), ringBitmap(it, palette, density)) }
     addImage(RING_DIM, ringBitmap(null, palette, density))
+    addImage(RING_LISTED, listedRingBitmap(palette, density))
 
     fun sum(property: String) = literal("+")
     addSource(
@@ -137,12 +139,15 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
                 .withClusterRadius(48)
                 .withClusterMaxZoom(CLUSTER_MAX_ZOOM)
                 .withClusterProperty(MapProps.OPEN, sum(MapProps.OPEN), get(MapProps.OPEN))
-                .withClusterProperty(MapProps.FRESH, sum(MapProps.FRESH), get(MapProps.FRESH)),
+                .withClusterProperty(MapProps.FRESH, sum(MapProps.FRESH), get(MapProps.FRESH))
+                .withClusterProperty(MapProps.STATUS, sum(MapProps.STATUS), get(MapProps.STATUS)),
         )
     )
 
     // Share of open spaces rounded to the ring's steps; never empty or full unless it really is
-    val share = division(get(MapProps.OPEN), get("point_count"))
+    // Only of those that publish a status; a group without any just says how many places it has
+    val share = division(get(MapProps.OPEN), get(MapProps.STATUS))
+    val noStatus = eq(get(MapProps.STATUS), literal(0))
     val stops = buildList {
         add(stop(0.0001, ringImage(1)))
         (2 until RING_STEPS).forEach { add(stop((it - 0.5) / RING_STEPS, ringImage(it))) }
@@ -151,13 +156,22 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
     val noCurrentData = eq(get(MapProps.FRESH), literal(0))
     addLayer(
         SymbolLayer(CLUSTERS_LAYER, SPACES).withProperties(
-            iconImage(switchCase(noCurrentData, literal(RING_DIM), step(share, literal(ringImage(0)), *stops.toTypedArray()))),
+            iconImage(
+                switchCase(
+                    noStatus, literal(RING_LISTED),
+                    noCurrentData, literal(RING_DIM),
+                    step(share, literal(ringImage(0)), *stops.toTypedArray()),
+                )
+            ),
             // "open/total"; "?/total" when nothing is known to be current
             textField(
-                concat(
-                    switchCase(noCurrentData, literal("?"), toString(get(MapProps.OPEN))),
-                    literal("/"),
-                    toString(get("point_count")),
+                switchCase(
+                    noStatus, toString(get("point_count")),
+                    concat(
+                        switchCase(noCurrentData, literal("?"), toString(get(MapProps.OPEN))),
+                        literal("/"),
+                        toString(get(MapProps.STATUS)),
+                    ),
                 )
             ),
             textFont(arrayOf(MapStyles.FONT)),
@@ -170,6 +184,7 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
         SymbolLayer(POINTS_LAYER, SPACES).withProperties(
             iconImage(get(MapProps.MARKER)),
             iconAllowOverlap(true), iconIgnorePlacement(true),
+            symbolSortKey(get(MapProps.RANK)),
         ).withFilter(not(has("point_count")))
     )
     addSource(GeoJsonSource(ME))

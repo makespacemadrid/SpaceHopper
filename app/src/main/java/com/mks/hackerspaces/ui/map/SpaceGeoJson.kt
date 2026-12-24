@@ -3,7 +3,8 @@ package com.mks.hackerspaces.ui.map
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.mks.hackerspaces.data.model.Space
-import com.mks.hackerspaces.ui.explore.coordinates
+import com.mks.hackerspaces.data.catalog.coordinates
+import com.mks.hackerspaces.ui.MarkerState
 import com.mks.hackerspaces.ui.markerState
 import java.util.Locale
 
@@ -15,9 +16,20 @@ object MapProps {
     const val OPEN = "open"
     /** 1 if the status is current: a cluster without any is shown dimmed. */
     const val FRESH = "fresh"
+    /** 1 if it publishes a status: the total a cluster's "open" is out of. */
+    const val STATUS = "status"
+    /** Drawing order: higher is drawn on top. */
+    const val RANK = "rank"
 }
 
-fun markerImage(state: com.mks.hackerspaces.ui.MarkerState) = "marker-" + state.name.lowercase(Locale.ROOT)
+private fun rank(state: MarkerState) = when (state) {
+    MarkerState.OPEN -> 3
+    MarkerState.STALE_OPEN -> 2
+    MarkerState.NO_STATUS -> 0
+    else -> 1
+}
+
+fun markerImage(state: MarkerState) = "marker-" + state.name.lowercase(Locale.ROOT)
 
 /** The spaces that have a position, as a GeoJSON FeatureCollection. */
 fun spacesGeoJson(spaces: Iterable<Space>): String {
@@ -35,7 +47,10 @@ fun spacesGeoJson(spaces: Iterable<Space>): String {
                 addProperty(MapProps.URL, space.url)
                 addProperty(MapProps.MARKER, markerImage(state))
                 addProperty(MapProps.OPEN, if (state.isOpenNow) 1 else 0)
-                addProperty(MapProps.FRESH, if (state.isStale || state == com.mks.hackerspaces.ui.MarkerState.UNKNOWN) 0 else 1)
+                val current = state == MarkerState.OPEN || state == MarkerState.CLOSED
+                addProperty(MapProps.FRESH, if (current) 1 else 0)
+                addProperty(MapProps.STATUS, if (space.publishesStatus) 1 else 0)
+                addProperty(MapProps.RANK, rank(state))
             })
         })
     }

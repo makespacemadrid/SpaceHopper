@@ -42,6 +42,16 @@ class Settings(context: Context) {
         store.edit { it.writeSet(FAVORITES_KEY, it.readSet(FAVORITES_KEY).toggled(spaceUrl)) }
     }
 
+    /** A favorite lab turned out to be a SpaceAPI space: that one is the favorite from now on. */
+    suspend fun replaceFavorites(replacements: Map<String, String>) {
+        store.edit {
+            val current = it.readSet(FAVORITES_KEY)
+            if (current.any(replacements::containsKey)) {
+                it.writeSet(FAVORITES_KEY, current.mapTo(LinkedHashSet()) { id -> replacements[id] ?: id })
+            }
+        }
+    }
+
     suspend fun setWatched(spaceUrl: String, watched: Boolean) {
         store.edit {
             val current = it.readSet(NOTIFICATION_SPACES_KEY)

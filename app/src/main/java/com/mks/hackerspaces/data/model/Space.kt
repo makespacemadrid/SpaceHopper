@@ -1,5 +1,9 @@
 package com.mks.hackerspaces.data.model
 
+import com.mks.hackerspaces.data.catalog.countryOf
+import com.mks.hackerspaces.data.labs.Lab
+import com.mks.hackerspaces.data.labs.isLabRef
+
 enum class SpaceStatus { OPEN, CLOSED, UNKNOWN }
 
 val SpaceApi.status: SpaceStatus
@@ -19,7 +23,10 @@ enum class Freshness {
 
 /** A space as the app knows it right now: who it is, the last document we got and how old it is. */
 data class Space(
-    /** SpaceAPI endpoint URL; the space's ID everywhere (favorites, notifications, widgets). */
+    /**
+     * The space's ID everywhere (favorites, notifications, widgets): its SpaceAPI endpoint URL,
+     * or a [Lab.ref] for a place only fablabs.io knows.
+     */
     val url: String,
     val name: String,
     val data: SpaceApi? = null,
@@ -28,6 +35,15 @@ data class Space(
     val freshness: Freshness = Freshness.NO_DATA,
     /** The last attempt to query the space itself failed. */
     val refreshFailed: Boolean = false,
+    /** Its fablabs.io record, if it has one. */
+    val lab: Lab? = null,
+    /** As published or safely deduced from the address. */
+    val city: String? = null,
 ) {
     val status: SpaceStatus get() = data?.status ?: SpaceStatus.UNKNOWN
+
+    /** Whether it is a SpaceAPI space, which says if it is open. A fablab only listed does not. */
+    val publishesStatus: Boolean get() = !isLabRef(url)
+
+    val country: String? by lazy { countryOf(this) }
 }

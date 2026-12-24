@@ -1,6 +1,6 @@
 package com.mks.hackerspaces.ui.map
 
-import com.mks.hackerspaces.ui.explore.Coordinates
+import com.mks.hackerspaces.data.catalog.Coordinates
 
 sealed interface Framing {
     data class Camera(val lat: Double, val lon: Double, val zoom: Double) : Framing

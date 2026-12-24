@@ -25,7 +25,8 @@ import com.mks.hackerspaces.ui.theme.statusColors
 /*
  * The signature of the app: every status has its own shape, symbol and colour, so it never
  * depends on colour alone. Circle and tick: open. Square and cross: closed. Diamond and "?":
- * unknown. Old data: the same shape, hollow and dashed, with a clock. Drawn on a plain Canvas so
+ * unknown. Old data: the same shape, hollow and dashed, with a clock. Hexagon and hammer, in the
+ * app's indigo: a fablab, which publishes no status. Drawn on a plain Canvas so
  * that lists and map markers are exactly the same picture.
  */
 fun drawStatusGlyph(canvas: Canvas, size: Float, state: MarkerState, colors: StatusColors, halo: Int? = null) {
@@ -33,6 +34,7 @@ fun drawStatusGlyph(canvas: Canvas, size: Float, state: MarkerState, colors: Sta
         MarkerState.OPEN, MarkerState.STALE_OPEN -> colors.open
         MarkerState.CLOSED, MarkerState.STALE_CLOSED -> colors.closed
         MarkerState.UNKNOWN -> colors.unknown
+        MarkerState.NO_STATUS -> colors.listed
     }
     val inset = size * 0.08f
     val box = RectF(inset, inset, size - inset, size - inset)
@@ -43,6 +45,10 @@ fun drawStatusGlyph(canvas: Canvas, size: Float, state: MarkerState, colors: Sta
             MarkerState.CLOSED, MarkerState.STALE_CLOSED -> addRoundRect(box, size * 0.14f, size * 0.14f, Path.Direction.CW)
             MarkerState.UNKNOWN -> {
                 moveTo(c, size * 0.02f); lineTo(size * 0.98f, c); lineTo(c, size * 0.98f); lineTo(size * 0.02f, c); close()
+            }
+            MarkerState.NO_STATUS -> {
+                moveTo(c, size * 0.03f); lineTo(size * 0.91f, size * 0.27f); lineTo(size * 0.91f, size * 0.73f)
+                lineTo(c, size * 0.97f); lineTo(size * 0.09f, size * 0.73f); lineTo(size * 0.09f, size * 0.27f); close()
             }
         }
     }
@@ -75,6 +81,12 @@ fun drawStatusGlyph(canvas: Canvas, size: Float, state: MarkerState, colors: Sta
     }
     paint.strokeWidth = size * 0.11f
     when (state) {
+        MarkerState.NO_STATUS -> {
+            // A hammer: handle and head
+            canvas.drawLine(size * 0.34f, size * 0.68f, size * 0.56f, size * 0.46f, paint)
+            paint.strokeWidth = size * 0.17f
+            canvas.drawLine(size * 0.49f, size * 0.31f, size * 0.69f, size * 0.51f, paint)
+        }
         MarkerState.OPEN -> canvas.drawPath(
             Path().apply { moveTo(size * 0.3f, size * 0.52f); lineTo(size * 0.44f, size * 0.66f); lineTo(size * 0.71f, size * 0.37f) },
             paint,

@@ -1,0 +1,19 @@
+[
+  {"id": 1, "name": "Makespace Madrid", "kind_name": "fab_lab", "parent_id": null,
+   "blurb": "<p>Espacio <b>maker</b> &amp; taller</p>",
+   "description": "# Quiénes somos\n**Un taller** con [web](https://example.org) y <script>alert(1)</script>\n\n\n\n> cita",
+   "slug": "makespacemadrid", "avatar_url": "https://www.fablabs.io/media/avatar.png", "header_url": null,
+   "address_1": "Calle Falsa 1", "address_2": "", "city": "Madrid", "county": "Madrid", "postal_code": "28000",
+   "country_code": "es", "latitude": 40.46172, "longitude": -3.70436, "address_notes": null,
+   "phone": "+34 600 000 000", "email": "persona@example.org", "capabilities": ["laser"], "activity_status": "active",
+   "links": [{"id": 1, "url": "https://twitter.com/example"}, {"id": 2, "url": "http://makespacemadrid.org"}]},
+  {"id": 2, "name": "Closed lab", "slug": "closed", "activity_status": "closed", "country_code": "ES", "links": []},
+  {"id": 3, "name": "Planned lab", "slug": "planned", "activity_status": "planned", "country_code": "ES", "links": []},
+  {"id": 4, "name": "Unplaced lab", "slug": "unplaced", "activity_status": null, "country_code": "DE",
+   "city": "München", "latitude": null, "longitude": null, "links": null},
+  {"id": 5, "name": "Null island", "slug": "null-island", "activity_status": "", "latitude": 0.0, "longitude": 0.0,
+   "email": 42, "city": {"unexpected": true}, "links": [null, {"url": null}]},
+  {"id": "x", "name": "No id", "slug": "no-id"},
+  {"id": 6, "name": "", "slug": "no-name"},
+  {"id": 7, "name": "Bad slug", "slug": "../evil path"}
+]

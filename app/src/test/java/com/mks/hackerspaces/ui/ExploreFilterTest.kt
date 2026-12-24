@@ -1,11 +1,11 @@
 package com.mks.hackerspaces.ui
 
+import com.mks.hackerspaces.data.catalog.Coordinates
+import com.mks.hackerspaces.data.catalog.coordinates
+import com.mks.hackerspaces.data.catalog.countryOf
 import com.mks.hackerspaces.data.model.Freshness
-import com.mks.hackerspaces.ui.explore.Coordinates
 import com.mks.hackerspaces.ui.explore.ExploreFilter
-import com.mks.hackerspaces.ui.explore.coordinates
 import com.mks.hackerspaces.ui.explore.countriesOf
-import com.mks.hackerspaces.ui.explore.countryOf
 import com.mks.hackerspaces.ui.explore.filtered
 import com.mks.hackerspaces.ui.explore.nearest
 import org.junit.Assert.assertEquals

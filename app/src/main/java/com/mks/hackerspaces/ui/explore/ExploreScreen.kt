@@ -1,5 +1,6 @@
 package com.mks.hackerspaces.ui.explore
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mks.hackerspaces.R
+import com.mks.hackerspaces.data.catalog.countryName
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.ui.ListState
 import com.mks.hackerspaces.ui.SpaceViewModel
@@ -70,7 +72,6 @@ import com.mks.hackerspaces.ui.map.MapPane
 import com.mks.hackerspaces.ui.markerState
 import com.mks.hackerspaces.ui.since
 import com.mks.hackerspaces.ui.theme.Space4
-import java.util.Locale
 
 /** The list and the map are two views of the same search and filters. */
 @Composable
@@ -182,9 +183,6 @@ private fun ViewSwitch(showMap: Boolean, onShowMap: (Boolean) -> Unit, modifier:
     }
 }
 
-private fun countryName(code: String): String =
-    Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.getDefault())
-
 @Composable
 private fun FilterRow(filter: ExploreFilter, all: List<Space>, onFilter: (ExploreFilter) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -200,6 +198,7 @@ private fun FilterRow(filter: ExploreFilter, all: List<Space>, onFilter: (Explor
             label = { Text(label) },
             leadingIcon = if (selected) ({ Icon(Icons.Default.Check, contentDescription = null) }) else null,
         )
+        KindChip(filter.kind) { onFilter(filter.copy(kind = it)) }
         chip(filter.openNow, stringResource(R.string.filter_open)) { onFilter(filter.copy(openNow = !filter.openNow)) }
         chip(filter.favoritesOnly, stringResource(R.string.filter_favorites)) {
             onFilter(filter.copy(favoritesOnly = !filter.favoritesOnly))
@@ -208,7 +207,7 @@ private fun FilterRow(filter: ExploreFilter, all: List<Space>, onFilter: (Explor
             FilterChip(
                 selected = filter.country != null,
                 onClick = { menuOpen = true },
-                label = { Text(filter.country?.let(::countryName) ?: stringResource(R.string.filter_country)) },
+                label = { Text(filter.country?.let { countryName(it) } ?: stringResource(R.string.filter_country)) },
                 trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
             )
             DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.heightIn(max = 400.dp)) {
@@ -222,6 +221,36 @@ private fun FilterRow(filter: ExploreFilter, all: List<Space>, onFilter: (Explor
                         onClick = { menuOpen = false; onFilter(filter.copy(country = code)) },
                     )
                 }
+            }
+        }
+    }
+}
+
+@get:StringRes
+internal val PlaceKind?.filterLabel: Int
+    get() = when (this) {
+        null -> R.string.filter_all_kinds
+        PlaceKind.HACKERSPACE -> R.string.filter_hackerspaces
+        PlaceKind.FABLAB -> R.string.filter_fablabs
+    }
+
+/** Hackerspaces, fablabs or everything. */
+@Composable
+internal fun KindChip(kind: PlaceKind?, onKind: (PlaceKind?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = kind != null,
+            onClick = { open = true },
+            label = { Text(stringResource(if (kind == null) R.string.filter_kind else kind.filterLabel)) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
+        )
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            (listOf(null) + PlaceKind.entries).forEach {
+                DropdownMenuItem(
+                    text = { Text(stringResource(it.filterLabel)) },
+                    onClick = { open = false; onKind(it) },
+                )
             }
         }
     }
@@ -251,7 +280,8 @@ private fun SpaceList(spaces: List<Space>, favorites: Set<String>, isLoading: Bo
 @Composable
 fun SpaceRow(space: Space, onClick: () -> Unit, modifier: Modifier = Modifier, isFavorite: Boolean = false, onFavorite: (() -> Unit)? = null, detail: String? = null) {
     val state = space.markerState
-    val where = detail ?: countryOf(space)?.let(::countryName)
+    val where = detail ?: listOfNotNull(space.city, space.country?.let { countryName(it) })
+        .joinToString(", ").ifEmpty { null }
     ListItem(
         headlineContent = { Text(space.name) },
         supportingContent = {

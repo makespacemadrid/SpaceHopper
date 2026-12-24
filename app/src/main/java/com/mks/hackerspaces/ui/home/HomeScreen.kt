@@ -31,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -57,7 +58,7 @@ import com.mks.hackerspaces.ui.theme.statusColors
 
 /** Open ones first, then closed, then the rest; current data before old. */
 internal fun homeOrder(spaces: List<Space>): List<Space> {
-    val rank = listOf(MarkerState.OPEN, MarkerState.STALE_OPEN, MarkerState.CLOSED, MarkerState.STALE_CLOSED, MarkerState.UNKNOWN)
+    val rank = listOf(MarkerState.OPEN, MarkerState.STALE_OPEN, MarkerState.CLOSED, MarkerState.STALE_CLOSED, MarkerState.UNKNOWN, MarkerState.NO_STATUS)
     return spaces.sortedWith(compareBy<Space> { rank.indexOf(it.markerState) }.thenBy { it.name.lowercase() })
 }
 
@@ -110,6 +111,8 @@ fun HomeScreen(viewModel: SpaceViewModel, onExplore: () -> Unit, onSettings: () 
 @Composable
 private fun SpaceGrid(spaces: List<Space>, bell: Bell, viewModel: SpaceViewModel) {
     val open = spaces.count { it.markerState.isOpenNow }
+    // Only those that say whether they are open can be counted as open or not
+    val withStatus = spaces.count { it.publishesStatus }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(320.dp),
         contentPadding = PaddingValues(start = Space4.l, end = Space4.l, bottom = Space4.xl),
@@ -119,8 +122,11 @@ private fun SpaceGrid(spaces: List<Space>, bell: Bell, viewModel: SpaceViewModel
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
-                if (open == 0) stringResource(R.string.home_summary_none)
-                else stringResource(R.string.home_summary, open, spaces.size),
+                when {
+                    withStatus == 0 -> pluralStringResource(R.plurals.home_summary_no_status, spaces.size, spaces.size)
+                    open == 0 -> stringResource(R.string.home_summary_none)
+                    else -> stringResource(R.string.home_summary, open, withStatus)
+                },
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(vertical = Space4.s).semantics { heading() },
             )
@@ -182,7 +188,7 @@ private fun SpacePanel(space: Space, bellOn: Boolean, onClick: () -> Unit, onBel
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(dataAge(space), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                BellButton(space.name, bellOn, onBell)
+                if (space.publishesStatus) BellButton(space.name, bellOn, onBell)
                 FavoriteButton(space.name, isFavorite = true, onToggle = onRemove)
             }
         }

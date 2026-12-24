@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.mks.hackerspaces.data.AppData
+import com.mks.hackerspaces.data.labs.isLabRef
 import com.mks.hackerspaces.data.model.Space
 import com.mks.hackerspaces.data.model.SpaceStatus
 import com.mks.hackerspaces.data.unknownSpace
@@ -124,7 +125,7 @@ private fun WidgetConfigScreen(
 
     // Favourites first (they work even when nothing could be loaded), then everything else
     val mine = remember(favorites, spaces, query) {
-        favorites.map { spaces?.get(it) ?: unknownSpace(it) }.filter(::matches).sortedBy { it.name.lowercase() }
+        favorites.filterNot(::isLabRef).map { spaces?.get(it) ?: unknownSpace(it) }.filter(::matches).sortedBy { it.name.lowercase() }
     }
     val others = remember(favorites, directory, query) {
         directory.orEmpty().filter { it.url !in favorites && matches(it) }
