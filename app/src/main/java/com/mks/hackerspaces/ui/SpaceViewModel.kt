@@ -16,6 +16,7 @@ import com.mks.hackerspaces.ui.map.framingOf
 import com.mks.hackerspaces.ui.near.NearCity
 import com.mks.hackerspaces.ui.near.nearList
 import com.mks.hackerspaces.data.catalog.CatalogBuilder
+import com.mks.hackerspaces.data.catalog.SourceChoice
 import com.mks.hackerspaces.data.catalog.Sources
 import com.mks.hackerspaces.data.catalog.coordinates
 import com.mks.hackerspaces.ui.map.Framing
@@ -75,6 +76,10 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
 
     val sources: StateFlow<Sources> = settings.sources.share(Sources())
 
+    /** Null until the settings are read; read at once, the first frame depends on it. */
+    val sourceChoice: StateFlow<SourceChoice?> =
+        settings.sourceChoice.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** Every place the chosen sources have, to browse and search. Null while loading. */
     val allSpaces: StateFlow<List<Space>?> = combine(catalog, settings.sources) { catalog, sources ->
         catalog?.visible(sources)
@@ -100,6 +105,13 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
     }.flowOn(Dispatchers.Default).share(null)
 
     private val selectedUrl = MutableStateFlow<String?>(null)
+    /** A space was asked for, even if [selectedSpace] has nothing to show about it yet. */
+    val hasSelection: StateFlow<Boolean> = selectedUrl.map { it != null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val _isOpening = MutableStateFlow(false)
+    /** True while looking up the space a widget or notification asked for. */
+    val isOpening: StateFlow<Boolean> = _isOpening.asStateFlow()
 
     /**
      * The space in the detail screen, following its data as it changes. What the user follows is
@@ -260,6 +272,28 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
             if (settings.sources.first().spaceApi || url in settings.followed()) {
                 repository.refresh(url, SpaceRepository.DETAIL_MAX_AGE_MS)
             }
+        }
+    }
+
+    /** A widget or notification was tapped. */
+    fun openRequestedSpace(url: String) {
+        _isOpening.value = true
+        viewModelScope.launch {
+            try {
+                // The activity is exported: only spaces the app already knows are queried
+                if (url in repository.spaces.first() || url in settings.followed()) selectSpace(url)
+            } finally {
+                _isOpening.value = false
+            }
+        }
+    }
+
+    /** The first run selector was confirmed. */
+    fun chooseSources(sources: Sources) {
+        viewModelScope.launch {
+            settings.chooseSources(sources)
+            // Now the fablabs.io list may be downloaded
+            onForeground()
         }
     }
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.mks.hackerspaces.R
+import com.mks.hackerspaces.data.catalog.Sources
 import com.mks.hackerspaces.data.local.Settings
 
 private val REFRESH_OPTIONS = listOf(15L, 30L, 60L, 120L, 240L)
@@ -94,20 +95,26 @@ private fun SourceSettings(viewModel: SpaceViewModel) {
     val sources by viewModel.sources.collectAsState()
     Text(stringResource(R.string.settings_sources_title), style = MaterialTheme.typography.titleMedium)
     Spacer(modifier = Modifier.height(8.dp))
+    SourceSwitches(sources, onChange = { next -> viewModel.updateSources { next } })
+}
+
+/** One switch per source, never both off. Shared with the first run selector. */
+@Composable
+internal fun SourceSwitches(sources: Sources, onChange: (Sources) -> Unit, fablabsNote: String? = null) {
     SettingSwitch(
         title = "SpaceAPI",
         description = stringResource(R.string.settings_source_spaceapi),
         checked = sources.spaceApi,
         enabled = !sources.spaceApi || sources.fablabs,
-        onCheckedChange = { on -> viewModel.updateSources { it.with(spaceApi = on) } },
+        onCheckedChange = { on -> onChange(sources.with(spaceApi = on)) },
     )
     Spacer(modifier = Modifier.height(8.dp))
     SettingSwitch(
         title = "fablabs.io",
-        description = stringResource(R.string.settings_source_fablabs),
+        description = listOfNotNull(stringResource(R.string.settings_source_fablabs), fablabsNote).joinToString(" "),
         checked = sources.fablabs,
         enabled = !sources.fablabs || sources.spaceApi,
-        onCheckedChange = { on -> viewModel.updateSources { it.with(fablabs = on) } },
+        onCheckedChange = { on -> onChange(sources.with(fablabs = on)) },
     )
     if (!sources.both) {
         Text(

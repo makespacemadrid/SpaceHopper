@@ -163,4 +163,8 @@
     <string name="near_turn_on">Activar la ubicación</string>
     <string name="near_none_title">No se pudo obtener tu posición</string>
     <string name="near_none_text">Vuelve a intentarlo o elige una ciudad.</string>
+    <string name="welcome_intro">¿De dónde toma SpaceHopper los sitios? Deja una fuente o las dos.</string>
+    <string name="welcome_fablabs_download">Descarga de unos 5,5 MB.</string>
+    <string name="welcome_later">Puedes cambiarlo después en Ajustes.</string>
+    <string name="welcome_confirm">Continuar</string>
 </resources>

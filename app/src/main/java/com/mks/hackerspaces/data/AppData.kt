@@ -28,7 +28,7 @@ class AppData private constructor(context: Context) {
         remote = HttpLabRemote(),
         followed = settings::followed,
         log = ::logLabs,
-        enabled = { settings.sources.first().fablabs },
+        enabled = settings::fetchesLabs,
     )
 
     private fun logLabs(message: String) {

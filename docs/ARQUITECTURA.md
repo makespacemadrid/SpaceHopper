@@ -73,6 +73,14 @@ fablabs.io se pide solo con la app en pantalla: si han pasado 7 días desde la �
 fuente apagada en Ajustes no se descargan sus listas; los favoritos, widgets y avisos de SpaceAPI
 siguen consultando el endpoint de cada espacio.
 
+**Primera apertura** (también la primera tras actualizar): un selector (`ui/welcome`) pregunta las
+fuentes, con los valores actuales marcados. Se guardan en las claves de Ajustes y `sources_chosen`
+recuerda que ya se eligió; quien ya las había cambiado en Ajustes no lo ve. Hasta entonces
+fablabs.io no se pide (`Settings.fetchesLabs`) y SpaceAPI carga como siempre. Qué se enseña lo
+decide `startScreen` (puro): nada mientras se leen los ajustes (sigue la pantalla de arranque) y,
+si un widget o un aviso pide un espacio, su detalle antes que el selector. Ver
+[ADR-0007](DECISIONS/0007-fablabs-y-duplicados.md).
+
 ## Widgets y segundo plano
 
 ```mermaid

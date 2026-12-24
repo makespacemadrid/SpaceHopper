@@ -163,4 +163,8 @@
     <string name="near_turn_on">Turn on location</string>
     <string name="near_none_title">Your position couldn\'t be determined</string>
     <string name="near_none_text">Try again, or choose a city.</string>
+    <string name="welcome_intro">Where should SpaceHopper get places from? Keep one or both.</string>
+    <string name="welcome_fablabs_download">Downloads about 5.5 MB.</string>
+    <string name="welcome_later">You can change this later in Settings.</string>
+    <string name="welcome_confirm">Continue</string>
 </resources>

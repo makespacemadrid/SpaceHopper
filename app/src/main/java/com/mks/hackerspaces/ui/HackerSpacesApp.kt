@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
@@ -47,6 +48,9 @@ import com.mks.hackerspaces.ui.detail.SpaceDetailScreen
 import com.mks.hackerspaces.ui.explore.ExploreScreen
 import com.mks.hackerspaces.ui.home.HomeScreen
 import com.mks.hackerspaces.ui.near.NearScreen
+import com.mks.hackerspaces.ui.welcome.StartScreen
+import com.mks.hackerspaces.ui.welcome.WelcomeScreen
+import com.mks.hackerspaces.ui.welcome.startScreen
 import kotlinx.coroutines.delay
 
 private enum class Destination(val label: Int, val icon: ImageVector) {
@@ -124,7 +128,18 @@ fun HackerSpacesApp(viewModel: SpaceViewModel) {
             }
         }
 
+        val choice by viewModel.sourceChoice.collectAsState()
+        val opening by viewModel.isOpening.collectAsState()
+        val requested by viewModel.hasSelection.collectAsState()
+        val start = startScreen(choice, opening, requested, available = space != null)
+
         when {
+            start == StartScreen.WAIT -> Surface(Modifier.fillMaxSize()) {}
+            start == StartScreen.WELCOME -> WelcomeScreen(choice!!.sources, viewModel::chooseSources)
+            start == StartScreen.REQUESTED_SPACE && space != null -> {
+                BackHandler { viewModel.clearSelectedSpace() }
+                SpaceDetailScreen(space, viewModel, viewModel::clearSelectedSpace)
+            }
             settingsOpen -> SettingsPage(viewModel, onBack = { settingsOpen = false })
             space == null -> main()
             twoPane -> Row(Modifier.fillMaxSize()) {

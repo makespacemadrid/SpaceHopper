@@ -47,6 +47,13 @@ avisos continúan igual, incluido el estado de un favorito de SpaceAPI con Space
 solo fablabs.io, un sitio que está en las dos aparece en explorar como fablab sin estado, con la
 misma identidad.
 
+**Se preguntan la primera vez**, porque fablabs.io son 5,5 MB que conviene no bajar sin avisar.
+Solo el botón del selector guarda algo: atrás (que sale de la app, sin interceptarlo) o cerrarla
+dejan la elección pendiente y se vuelve a preguntar. Retener al usuario o dar por buenas las
+casillas al salir registraría una elección que no ha confirmado. Quien actualiza lo ve una vez,
+salvo que ya hubiera tocado las fuentes en Ajustes (las claves solo existen entonces). Abrir desde
+un widget o un aviso enseña primero el espacio pedido; el selector aparece al volver.
+
 No se clasifica «makerspace»: ninguna fuente lo marca como tipo. El filtro dice «Hackerspaces y
 makerspaces» (lo publicado en SpaceAPI) y «Fablabs» (lo publicado en fablabs.io).
 
