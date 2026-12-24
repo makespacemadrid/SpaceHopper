@@ -60,6 +60,7 @@ duplicados, la presentación sin estado y la elección de fuentes están en
 | La app pasa a primer plano | si la copia tiene más de 5 min | favoritos con dato de más de 3 min |
 | Se añade un favorito | no | ese, si su dato tiene más de 3 min |
 | Abrir el detalle | no | si su dato tiene más de 1 min |
+| Mapa a la vista | no | ninguno; los logos de los marcadores sueltos en pantalla, si no están guardados |
 | Botón de refrescar | siempre | todos los favoritos (desde «My Spaces») |
 | Alarma de widgets | no | los espacios que muestran los widgets |
 | Trabajo de avisos | no | los vigilados y los que muestran los widgets |
@@ -171,7 +172,10 @@ Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al vo
 
 ## Mapa
 
-MapLibre Native y OpenFreeMap ([ADR-0005](DECISIONS/0005-mapa.md)). En el emulador hay que
+MapLibre Native y OpenFreeMap ([ADR-0005](DECISIONS/0005-mapa.md)). Solo agrupa hasta el zoom 5;
+desde ahí cada espacio sale con su logo y, en la esquina, el símbolo de su estado. Qué se pide y
+con qué límites está en `ui/map/Logos.kt` (puro, con tests); `LogoStore` los descarga y guarda y
+`LogoMarkers` los pone en el mapa. En el emulador hay que
 arrancar con `-gpu swangle_indirect`: con `swiftshader_indirect` no se dibujan los símbolos
 (ni etiquetas ni marcadores).
 
