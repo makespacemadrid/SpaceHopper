@@ -26,6 +26,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mks.hackerspaces.ui.MarkerState
 import com.mks.hackerspaces.data.catalog.Coordinates
+import com.mks.hackerspaces.data.catalog.distanceKm
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -74,6 +75,9 @@ private const val CLUSTERS_LAYER = "space-clusters"
 private const val POINTS_LAYER = "space-points"
 private const val ME = "me"
 
+/** A camera centred closer than this to the user is not remembered. */
+private const val PRIVATE_KM = 30.0
+
 /** Above this zoom spaces are no longer grouped; what still overlaps there is shown as a list. */
 private const val CLUSTER_MAX_ZOOM = 14
 
@@ -83,6 +87,8 @@ private const val LOAD_TIMEOUT_MS = 15_000L
 /** Lets the screen move the camera. */
 class MapController {
     internal var map: MapLibreMap? = null
+    /** The phone's position, if known. */
+    internal var me: Coordinates? = null
 
     fun centerOn(position: Coordinates, zoom: Double) {
         map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(position.lat, position.lon), zoom))
@@ -275,7 +281,14 @@ fun SpaceMap(
         val failed = MapView.OnDidFailLoadingMapListener { currentOnFailed(true) }
         mapView.addOnDidFailLoadingMapListener(failed)
         mapView.getMapAsync { loaded ->
-            loaded.addOnCameraIdleListener { if (framed) cameraStore.save(loaded.cameraPosition) }
+            loaded.addOnCameraIdleListener {
+                // The position is never written to disk: nor is a camera looking at it
+                val target = loaded.cameraPosition.target
+                val me = controller.me
+                val showsMe = me != null && target != null &&
+                    distanceKm(me, Coordinates(target.latitude, target.longitude)) < PRIVATE_KM
+                if (framed && !showsMe) cameraStore.save(loaded.cameraPosition)
+            }
             loaded.addOnMapClickListener { loaded.onTap(it, density, currentOnSpaces) }
             controller.map = loaded
             map = loaded
@@ -319,6 +332,7 @@ fun SpaceMap(
     LaunchedEffect(style, geoJson) {
         style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>(SPACES)?.setGeoJson(geoJson)
     }
+    controller.me = myPosition
     LaunchedEffect(style, myPosition) {
         val position = myPosition ?: return@LaunchedEffect
         style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>(ME)

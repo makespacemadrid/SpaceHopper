@@ -47,7 +47,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,10 +70,8 @@ import com.mks.hackerspaces.ui.components.StatusGlyph
 import com.mks.hackerspaces.ui.dataAge
 import com.mks.hackerspaces.ui.detail.geoUri
 import com.mks.hackerspaces.ui.detail.openUri
-import com.mks.hackerspaces.data.catalog.Coordinates
 import com.mks.hackerspaces.ui.explore.SpaceRow
 import com.mks.hackerspaces.data.catalog.coordinates
-import com.mks.hackerspaces.ui.explore.nearest
 import com.mks.hackerspaces.ui.label
 import com.mks.hackerspaces.ui.rememberIsOnline
 import com.mks.hackerspaces.ui.markerState
@@ -83,7 +80,6 @@ import com.mks.hackerspaces.ui.since
 import com.mks.hackerspaces.ui.theme.Space4
 import com.mks.hackerspaces.ui.theme.statusColors
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -99,7 +95,6 @@ private suspend fun forgetOldMapCache(context: Context) = withContext(Dispatcher
 @Composable
 fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val controller = remember { MapController() }
     val favorites by viewModel.favorites.collectAsState(initial = null)
     val mySpaces by viewModel.mySpaces.collectAsState()
@@ -130,9 +125,8 @@ fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) 
     val framing = saved ?: mySpaces?.let { mine -> initialFraming(null, mine.mapNotNull { it.coordinates }) }
 
     var sheet by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var nearbyOpen by rememberSaveable { mutableStateOf(false) }
-    var myPosition by remember { mutableStateOf<Coordinates?>(null) }
-    var locating by remember { mutableStateOf(false) }
+    val myPosition by viewModel.myPosition.collectAsState()
+    val locating by viewModel.isLocating.collectAsState()
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
 
@@ -140,18 +134,11 @@ fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) 
     // Try again by itself when the network comes back
     LaunchedEffect(online) { if (online && failed) retry++ }
 
-    fun locate() {
-        scope.launch {
-            locating = true
-            val position = approximatePosition(context)
-            locating = false
-            if (position == null) {
-                Toast.makeText(context, R.string.map_location_unavailable, Toast.LENGTH_LONG).show()
-            } else {
-                myPosition = position
-                controller.centerOn(position, 8.0)
-                nearbyOpen = true
-            }
+    fun locate() = viewModel.locate { position ->
+        if (position == null) Toast.makeText(context, R.string.map_location_unavailable, Toast.LENGTH_LONG).show()
+        else {
+            controller.me = position
+            controller.centerOn(position, 8.0)
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -233,19 +220,6 @@ fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) 
         selected.size > 1 -> Sheet(onDismiss = { sheet = emptyList() }) {
             SheetList(stringResource(R.string.map_same_place, selected.size), selected) { sheet = listOf(it.url) }
         }
-        nearbyOpen -> myPosition?.let { position ->
-            Sheet(onDismiss = { nearbyOpen = false }) {
-                val near = nearest(spaces, position, 15)
-                val distances = near.associate { (space, km) ->
-                    space.url to stringResource(R.string.map_distance_km, "%,.0f".format(km))
-                }
-                SheetList(stringResource(R.string.map_nearby_title), near.map { it.first }, distances) { space ->
-                    nearbyOpen = false
-                    space.coordinates?.let { controller.centerOn(it, 13.0) }
-                    sheet = listOf(space.url)
-                }
-            }
-        }
     }
 }
 
@@ -272,7 +246,7 @@ private fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SheetList(title: String, spaces: List<Space>, details: Map<String, String> = emptyMap(), onPick: (Space) -> Unit) {
+private fun SheetList(title: String, spaces: List<Space>, onPick: (Space) -> Unit) {
     Text(
         title,
         style = MaterialTheme.typography.titleLarge,
@@ -280,7 +254,7 @@ private fun SheetList(title: String, spaces: List<Space>, details: Map<String, S
     )
     LazyColumn(Modifier.fillMaxWidth()) {
         items(spaces, key = { it.url }) { space ->
-            SpaceRow(space, onClick = { onPick(space) }, detail = details[space.url])
+            SpaceRow(space, onClick = { onPick(space) })
         }
     }
 }

@@ -100,9 +100,7 @@
     <string name="unit_bottles">%1$s bottles</string>
     <string name="map_description">Map of hackerspaces. The list view has the same spaces, readable by screen readers.</string>
     <string name="map_near_me">Near me</string>
-    <string name="map_nearby_title">Nearest spaces</string>
     <string name="map_same_place">%1$d spaces here</string>
-    <string name="map_distance_km">%1$s km away</string>
     <string name="map_location_denied">Without the location permission the map works the same, but it can\'t tell what is near you.</string>
     <string name="map_location_unavailable">Your position couldn\'t be determined. Is location turned on?</string>
     <string name="map_locating">Finding your position…</string>
@@ -146,4 +144,23 @@
     <string name="settings_source_fablabs">Fablabs, without opening status.</string>
     <string name="settings_source_last">At least one source has to stay on, or there would be nothing to show. Your favorites, widgets and notifications are kept either way.</string>
     <string name="filter_remove_place">Remove the place filter</string>
+    <string name="nav_near">Near me</string>
+    <string name="near_choose_city">Choose a city</string>
+    <string name="near_city_hint">City</string>
+    <string name="near_use_location">Use my location</string>
+    <string name="near_from_city">Distances from the centre of %1$s</string>
+    <string name="near_from_position">Approximate distances. Your position is not saved or sent anywhere; the map downloads the area you look at.</string>
+    <string name="near_see_map">See on map</string>
+    <string name="near_distance">%1$d km</string>
+    <string name="near_distance_under">under %1$d km</string>
+    <string name="cancel">Cancel</string>
+    <string name="near_permission_title">What is near you</string>
+    <string name="near_permission_text">SpaceHopper needs your approximate location to sort places by distance. It stays on your phone: it is not saved or sent anywhere. You can also choose a city.</string>
+    <string name="near_denied_title">No location permission</string>
+    <string name="near_denied_text">Android will not ask again. Allow location in the app settings, or choose a city.</string>
+    <string name="near_off_title">Location is turned off</string>
+    <string name="near_off_text">Turn it on to sort by distance, or choose a city.</string>
+    <string name="near_turn_on">Turn on location</string>
+    <string name="near_none_title">Your position couldn\'t be determined</string>
+    <string name="near_none_text">Try again, or choose a city.</string>
 </resources>

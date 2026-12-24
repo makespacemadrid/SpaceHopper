@@ -33,7 +33,7 @@ fun placeFraming(points: List<Coordinates>): Framing? {
     return framingOf(points.filter { distanceKm(center, it) <= reach })
 }
 
-private fun framingOf(points: List<Coordinates>): Framing {
+internal fun framingOf(points: List<Coordinates>): Framing {
     val south = points.minOf { it.lat }
     val north = points.maxOf { it.lat }
     val west = points.minOf { it.lon }

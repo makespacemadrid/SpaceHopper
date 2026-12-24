@@ -100,9 +100,7 @@
     <string name="unit_bottles">%1$s botellas</string>
     <string name="map_description">Mapa de hackerspaces. La vista de lista tiene los mismos espacios y la puede leer el lector de pantalla.</string>
     <string name="map_near_me">Cerca de mí</string>
-    <string name="map_nearby_title">Espacios más cercanos</string>
     <string name="map_same_place">%1$d espacios aquí</string>
-    <string name="map_distance_km">a %1$s km</string>
     <string name="map_location_denied">Sin permiso de ubicación el mapa funciona igual, pero no puede saber qué tienes cerca.</string>
     <string name="map_location_unavailable">No se pudo obtener tu posición. ¿Está activada la ubicación?</string>
     <string name="map_locating">Buscando tu posición…</string>
@@ -146,4 +144,23 @@
     <string name="settings_source_fablabs">Fablabs, sin estado.</string>
     <string name="settings_source_last">Al menos una fuente tiene que quedar activa o no habría nada que mostrar. Tus favoritos, widgets y avisos se conservan en cualquier caso.</string>
     <string name="filter_remove_place">Quitar el filtro de lugar</string>
+    <string name="nav_near">Cerca de mí</string>
+    <string name="near_choose_city">Elegir una ciudad</string>
+    <string name="near_city_hint">Ciudad</string>
+    <string name="near_use_location">Usar mi ubicación</string>
+    <string name="near_from_city">Distancias desde el centro de %1$s</string>
+    <string name="near_from_position">Distancias aproximadas. Tu posición no se guarda ni se envía; el mapa descarga la zona que miras.</string>
+    <string name="near_see_map">Ver en el mapa</string>
+    <string name="near_distance">%1$d km</string>
+    <string name="near_distance_under">menos de %1$d km</string>
+    <string name="cancel">Cancelar</string>
+    <string name="near_permission_title">Lo que tienes cerca</string>
+    <string name="near_permission_text">SpaceHopper necesita tu ubicación aproximada para ordenar los sitios por distancia. Se queda en tu teléfono: no se guarda ni se envía. También puedes elegir una ciudad.</string>
+    <string name="near_denied_title">Sin permiso de ubicación</string>
+    <string name="near_denied_text">Android ya no volverá a preguntar. Permite la ubicación en los ajustes de la app o elige una ciudad.</string>
+    <string name="near_off_title">La ubicación está apagada</string>
+    <string name="near_off_text">Actívala para ordenar por distancia o elige una ciudad.</string>
+    <string name="near_turn_on">Activar la ubicación</string>
+    <string name="near_none_title">No se pudo obtener tu posición</string>
+    <string name="near_none_text">Vuelve a intentarlo o elige una ciudad.</string>
 </resources>

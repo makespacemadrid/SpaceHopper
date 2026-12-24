@@ -344,9 +344,9 @@ private fun SpaceList(spaces: List<Space>, favorites: Set<String>, isLoading: Bo
 
 /** One space in a list: status at a glance, name, and where and since when. */
 @Composable
-fun SpaceRow(space: Space, onClick: () -> Unit, modifier: Modifier = Modifier, isFavorite: Boolean = false, onFavorite: (() -> Unit)? = null, detail: String? = null) {
+fun SpaceRow(space: Space, onClick: () -> Unit, modifier: Modifier = Modifier, isFavorite: Boolean = false, onFavorite: (() -> Unit)? = null) {
     val state = space.markerState
-    val where = detail ?: listOfNotNull(space.city, space.country?.let { countryName(it) })
+    val where = listOfNotNull(space.city, space.country?.let { countryName(it) })
         .joinToString(", ").ifEmpty { null }
     ListItem(
         headlineContent = { Text(space.name) },

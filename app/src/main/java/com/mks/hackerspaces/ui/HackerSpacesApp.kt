@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,11 +46,13 @@ import com.mks.hackerspaces.R
 import com.mks.hackerspaces.ui.detail.SpaceDetailScreen
 import com.mks.hackerspaces.ui.explore.ExploreScreen
 import com.mks.hackerspaces.ui.home.HomeScreen
+import com.mks.hackerspaces.ui.near.NearScreen
 import kotlinx.coroutines.delay
 
 private enum class Destination(val label: Int, val icon: ImageVector) {
     HOME(R.string.nav_home, Icons.Default.Favorite),
     EXPLORE(R.string.nav_explore, Icons.Default.Search),
+    NEAR(R.string.nav_near, Icons.Default.NearMe),
 }
 
 /** From this width the detail sits next to the lists instead of covering them. */
@@ -110,6 +113,11 @@ fun HackerSpacesApp(viewModel: SpaceViewModel) {
                                 onSettings = { settingsOpen = true },
                             )
                             Destination.EXPLORE -> ExploreScreen(viewModel, onSettings = { settingsOpen = true })
+                            Destination.NEAR -> NearScreen(
+                                viewModel,
+                                onShowMap = { destination = Destination.EXPLORE },
+                                onSettings = { settingsOpen = true },
+                            )
                         }
                     }
                 }

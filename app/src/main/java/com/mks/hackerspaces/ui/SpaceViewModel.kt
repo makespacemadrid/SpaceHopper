@@ -10,6 +10,11 @@ import com.mks.hackerspaces.SpaceWidgets
 import com.mks.hackerspaces.data.AppData
 import com.mks.hackerspaces.data.SpaceRepository
 import com.mks.hackerspaces.data.catalog.Catalog
+import com.mks.hackerspaces.data.catalog.Coordinates
+import com.mks.hackerspaces.ui.map.approximatePosition
+import com.mks.hackerspaces.ui.map.framingOf
+import com.mks.hackerspaces.ui.near.NearCity
+import com.mks.hackerspaces.ui.near.nearList
 import com.mks.hackerspaces.data.catalog.CatalogBuilder
 import com.mks.hackerspaces.data.catalog.Sources
 import com.mks.hackerspaces.data.catalog.coordinates
@@ -196,6 +201,52 @@ class SpaceViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setShowMap(show: Boolean) {
         _showMap.value = show
+    }
+
+    // The position lives only here, in memory: never written anywhere nor sent
+    private val _myPosition = MutableStateFlow<Coordinates?>(null)
+    val myPosition: StateFlow<Coordinates?> = _myPosition.asStateFlow()
+
+    private val _isLocating = MutableStateFlow(false)
+    val isLocating: StateFlow<Boolean> = _isLocating.asStateFlow()
+
+    private val _nearCity = MutableStateFlow<NearCity?>(null)
+    val nearCity: StateFlow<NearCity?> = _nearCity.asStateFlow()
+
+    private val _nearFilter = MutableStateFlow(ExploreFilter())
+    val nearFilter: StateFlow<ExploreFilter> = _nearFilter.asStateFlow()
+
+    /** Looks for an approximate position. The caller holds the permission. */
+    fun locate(onDone: (Coordinates?) -> Unit = {}) {
+        if (_isLocating.value) return
+        _isLocating.value = true
+        viewModelScope.launch {
+            val position = try {
+                approximatePosition(getApplication())
+            } finally {
+                _isLocating.value = false
+            }
+            // A failed attempt doesn't throw away what is already known
+            if (position != null) _myPosition.value = position
+            onDone(position)
+        }
+    }
+
+    fun chooseNearCity(city: NearCity?) {
+        _nearCity.value = city
+    }
+
+    fun setNearFilter(filter: ExploreFilter) {
+        _nearFilter.value = filter
+    }
+
+    /** Explore's map with the filters of "near me", framing the closest places around [from]. */
+    fun showNearOnMap(from: Coordinates) {
+        val filter = _nearFilter.value.forSources(sources.value)
+        val closest = nearList(allSpaces.value.orEmpty(), from, filter).take(10).mapNotNull { it.first.coordinates }
+        _exploreFilter.value = filter
+        _showMap.value = true
+        _mapTarget.value = framingOf(closest + from)
     }
 
     fun toggleFavorite(spaceUrl: String) {
