@@ -12,7 +12,17 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-private const val TIMEOUT_MS = 15_000L
+/** For each provider. */
+private const val TIMEOUT_MS = 10_000L
+
+/**
+ * The first answer of [sources], asked one after another: one that stays silent or has nothing
+ * (no Google location services, say) must not hide that the next one knows.
+ */
+internal suspend fun <S, T : Any> firstAnswer(sources: List<S>, timeoutMs: Long, ask: suspend (S) -> T?): T? {
+    for (source in sources) withTimeoutOrNull(timeoutMs) { ask(source) }?.let { return it }
+    return null
+}
 
 /**
  * One approximate position from the platform's own providers (no Play Services). Null if there is
@@ -28,15 +38,13 @@ suspend fun approximatePosition(context: Context): Coordinates? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.GPS_PROVIDER)
     }
     val enabled = candidates.filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
-    val current = enabled.firstOrNull()?.let { provider ->
-        withTimeoutOrNull(TIMEOUT_MS) {
-            suspendCancellableCoroutine { continuation ->
-                val signal = CancellationSignal()
-                continuation.invokeOnCancellation { signal.cancel() }
-                LocationManagerCompat.getCurrentLocation(
-                    manager, provider, signal, ContextCompat.getMainExecutor(context),
-                ) { continuation.resume(it) }
-            }
+    val current = firstAnswer<String, android.location.Location>(enabled, TIMEOUT_MS) { provider ->
+        suspendCancellableCoroutine { continuation ->
+            val signal = CancellationSignal()
+            continuation.invokeOnCancellation { signal.cancel() }
+            LocationManagerCompat.getCurrentLocation(
+                manager, provider, signal, ContextCompat.getMainExecutor(context),
+            ) { continuation.resume(it) }
         }
     }
     val location = current ?: (enabled + LocationManager.PASSIVE_PROVIDER)
