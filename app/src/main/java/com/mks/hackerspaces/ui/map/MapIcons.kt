@@ -2,6 +2,7 @@ package com.mks.hackerspaces.ui.map
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
@@ -25,6 +26,13 @@ data class MapPalette(
 /** Steps of the ring around a cluster, in tenths. */
 const val RING_STEPS = 10
 const val RING_DIM = "ring-dim"
+private const val PLATE_DP = 36f
+/** The side of the logo inside its plate. */
+const val LOGO_DP = 30f
+private const val BADGE_DP = 20f
+/** Room for the plate, centred, and the badge sticking out of its corner. */
+private const val LOGO_MARKER_DP = 54f
+private const val DARK_PLATE = 0xFF26242E.toInt()
 /** A cluster of places without status only. */
 const val RING_LISTED = "ring-listed"
 fun ringImage(step: Int) = "ring-$step"
@@ -37,6 +45,46 @@ fun markerBitmap(state: MarkerState, palette: MapPalette, density: Float): Bitma
     val canvas = Canvas(bitmap)
     canvas.translate(pad.toFloat(), pad.toFloat())
     drawStatusGlyph(canvas, size.toFloat(), state, palette.status, halo = palette.surface)
+    return bitmap
+}
+
+/**
+ * A space with its logo: the logo on a plate, light or dark as it needs, and in the corner the
+ * same status glyph as everywhere else. The plate is centred on the place. Null if the logo is
+ * blank.
+ */
+fun logoMarkerBitmap(logo: Bitmap, state: MarkerState, palette: MapPalette, density: Float): Bitmap? {
+    val pixels = IntArray(logo.width * logo.height)
+    logo.getPixels(pixels, 0, logo.width, 0, 0, logo.width, logo.height)
+    val plate = plateFor(pixels) ?: return null
+
+    val size = (LOGO_MARKER_DP * density).toInt()
+    val bitmap = createBitmap(size, size)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    val centre = size / 2f
+    val half = PLATE_DP / 2 * density
+    val box = RectF(centre - half, centre - half, centre + half, centre + half)
+    val corner = 8 * density
+    // A halo and an edge, so that the plate stands out on light and dark maps
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 5 * density
+    paint.color = palette.surface
+    canvas.drawRoundRect(box, corner, corner, paint)
+    paint.style = Paint.Style.FILL
+    paint.color = if (plate == Plate.DARK) DARK_PLATE else Color.WHITE
+    canvas.drawRoundRect(box, corner, corner, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 1.5f * density
+    paint.color = palette.onSurface
+    paint.alpha = 150
+    canvas.drawRoundRect(box, corner, corner, paint)
+    paint.alpha = 255
+    canvas.drawBitmap(logo, centre - logo.width / 2f, centre - logo.height / 2f, paint)
+
+    val badge = BADGE_DP * density
+    canvas.translate(centre + half - 0.65f * badge, centre + half - 0.65f * badge)
+    drawStatusGlyph(canvas, badge, state, palette.status, halo = palette.surface)
     return bitmap
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -79,14 +80,19 @@ import kotlin.math.hypot
 
 private const val SPACES = "spaces"
 private const val CLUSTERS_LAYER = "space-clusters"
-private const val POINTS_LAYER = "space-points"
+internal const val POINTS_LAYER = "space-points"
 private const val ME = "me"
 
 /** A camera centred closer than this to the user is not remembered. */
 private const val PRIVATE_KM = 30.0
 
-/** Above this zoom spaces are no longer grouped; what still overlaps there is shown as a list. */
-private const val CLUSTER_MAX_ZOOM = 14
+/**
+ * Spaces are grouped only when seen from far: from the zoom after this one (regions, cities) each
+ * has its own marker, and what covers each other is shown as a list when tapped.
+ */
+internal const val CLUSTER_MAX_ZOOM = 5
+/** Markers closer than this, in dp, are one group while grouping. */
+private const val CLUSTER_RADIUS = 36
 
 /** How long to wait for the style before saying the map can't be loaded. */
 private const val LOAD_TIMEOUT_MS = 15_000L
@@ -149,7 +155,7 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
             SPACES, geoJson,
             GeoJsonOptions()
                 .withCluster(true)
-                .withClusterRadius(48)
+                .withClusterRadius(CLUSTER_RADIUS)
                 .withClusterMaxZoom(CLUSTER_MAX_ZOOM)
                 .withClusterProperty(MapProps.OPEN, sum(MapProps.OPEN), get(MapProps.OPEN))
                 .withClusterProperty(MapProps.FRESH, sum(MapProps.FRESH), get(MapProps.FRESH))
@@ -225,31 +231,44 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
 /** Handles a tap: zooms into a group, or reports the spaces under the finger. */
 private fun MapLibreMap.onTap(point: LatLng, density: Float, onSpaces: (List<String>) -> Unit): Boolean {
     val screen = projection.toScreenLocation(point)
-    val half = 24 * density // A 48 dp target
+    val half = TAP_REACH * density
     val area = RectF(screen.x - half, screen.y - half, screen.x + half, screen.y + half)
-    fun distance(feature: Feature): Float {
-        val geometry = feature.geometry() as? Point ?: return Float.MAX_VALUE
+    fun onScreen(feature: Feature): OnScreen<Feature>? {
+        val geometry = feature.geometry() as? Point ?: return null
         val at: PointF = projection.toScreenLocation(LatLng(geometry.latitude(), geometry.longitude()))
-        return hypot(at.x - screen.x, at.y - screen.y)
+        return OnScreen(feature, at.x / density, at.y / density)
     }
-    val clusters = queryRenderedFeatures(area, CLUSTERS_LAYER)
-    val points = queryRenderedFeatures(area, POINTS_LAYER)
-    val cluster = clusters.minByOrNull(::distance)
-    if (cluster != null && (points.isEmpty() || distance(cluster) <= points.minOf(::distance))) {
-        val source = style?.getSourceAs<GeoJsonSource>(SPACES) ?: return false
-        val zoom = source.getClusterExpansionZoom(cluster)
-        if (zoom > CLUSTER_MAX_ZOOM) {
-            val leaves = source.getClusterLeaves(cluster, 100, 0).features().orEmpty()
-            onSpaces(leaves.mapNotNull { it.getStringProperty(MapProps.URL) })
-        } else {
-            val center = cluster.geometry() as Point
-            animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(center.latitude(), center.longitude()), zoom + 0.5))
-        }
-        return true
+    val x = screen.x / density
+    val y = screen.y / density
+    val cluster = underFinger(queryRenderedFeatures(area, CLUSTERS_LAYER).mapNotNull(::onScreen), x, y).firstOrNull()
+    val points = underFinger(queryRenderedFeatures(area, POINTS_LAYER).mapNotNull(::onScreen), x, y)
+    fun distance(feature: Feature) = onScreen(feature)?.let { hypot(it.x - x, it.y - y) } ?: Float.MAX_VALUE
+    if (cluster != null && (points.isEmpty() || distance(cluster) <= distance(points.first()))) {
+        return openCluster(cluster, density, onSpaces)
     }
-    val urls = points.sortedBy(::distance).mapNotNull { it.getStringProperty(MapProps.URL) }.distinct()
+    val urls = points.mapNotNull { it.getStringProperty(MapProps.URL) }.distinct()
     if (urls.isEmpty()) return false
     onSpaces(urls)
+    return true
+}
+
+private fun MapLibreMap.openCluster(cluster: Feature, density: Float, onSpaces: (List<String>) -> Unit): Boolean {
+    val source = style?.getSourceAs<GeoJsonSource>(SPACES) ?: return false
+    val leaves = source.getClusterLeaves(cluster, 100, 0).features().orEmpty()
+    val places = leaves.mapNotNull { leaf -> (leaf.geometry() as? Point)?.let { Coordinates(it.latitude(), it.longitude()) } }
+    val center = cluster.geometry() as Point
+    val at = LatLng(center.latitude(), center.longitude())
+    when (val tap = clusterTap(source.getClusterExpansionZoom(cluster), places)) {
+        is ClusterTap.Expand -> animateCamera(CameraUpdateFactory.newLatLngZoom(at, tap.zoom))
+        ClusterTap.ListPlaces -> onSpaces(leaves.mapNotNull { it.getStringProperty(MapProps.URL) })
+        ClusterTap.ShowPlaces -> {
+            val bounds = LatLngBounds.Builder().includes(places.map { LatLng(it.lat, it.lon) }).build()
+            val fit = getCameraForLatLngBounds(bounds, IntArray(4) { (64 * density).toInt() })
+            // At least where nothing is grouped any more
+            val zoom = (fit?.zoom ?: 0.0).coerceIn(CLUSTER_MAX_ZOOM + 1.2, 16.0)
+            animateCamera(CameraUpdateFactory.newLatLngZoom(fit?.target ?: at, zoom))
+        }
+    }
     return true
 }
 
@@ -270,6 +289,10 @@ fun SpaceMap(
     onTargetShown: () -> Unit,
     myPosition: Coordinates?,
     retry: Int,
+    /** Logos that failed are asked for again when it becomes true. */
+    online: Boolean,
+    /** The setting that accepts invalid certificates. */
+    unsafeSsl: Boolean,
     controller: MapController,
     description: String,
     onSpaces: (List<String>) -> Unit,
@@ -297,6 +320,20 @@ fun SpaceMap(
         MapView(context, options)
     }
     MapViewLifecycle(mapView)
+
+    val scope = rememberCoroutineScope()
+    val logos = remember { LogoMarkers(scope, LogoStore(context.applicationContext, (LOGO_DP * density).toInt()), density) }
+    logos.unsafe = unsafeSsl
+    LaunchedEffect(online) { if (online) logos.retry() }
+    DisposableEffect(mapView) {
+        // Once everything is drawn, it is known which markers are in view
+        val idle = MapView.OnDidBecomeIdleListener { logos.refresh(mapView.width, mapView.height) }
+        mapView.addOnDidBecomeIdleListener(idle)
+        onDispose {
+            mapView.removeOnDidBecomeIdleListener(idle)
+            logos.detach()
+        }
+    }
 
     DisposableEffect(mapView) {
         val failed = MapView.OnDidFailLoadingMapListener { currentOnFailed(true) }
@@ -341,8 +378,10 @@ fun SpaceMap(
     LaunchedEffect(map, dark, retry) {
         val loaded = map ?: return@LaunchedEffect
         style = null
+        logos.detach()
         loaded.setStyle(Style.Builder().fromUri(MapStyles.url(dark))) {
             it.addSpaces(currentGeoJson, palette, density)
+            logos.attach(loaded, it, palette)
             style = it
             currentOnFailed(false)
         }

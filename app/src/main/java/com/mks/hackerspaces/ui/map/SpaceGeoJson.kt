@@ -12,6 +12,10 @@ import java.util.Locale
 object MapProps {
     const val URL = "url"
     const val MARKER = "marker"
+    const val STATE = "state"
+    /** Only on spaces with a logo: its URL, and the name of the marker that shows it. */
+    const val LOGO = "logo"
+    const val LOGO_IMAGE = "logoImage"
     /** 1 if open with current data: summed per cluster. */
     const val OPEN = "open"
     /** 1 if the status is current: a cluster without any is shown dimmed. */
@@ -46,6 +50,11 @@ fun spacesGeoJson(spaces: Iterable<Space>): String {
             add("properties", JsonObject().apply {
                 addProperty(MapProps.URL, space.url)
                 addProperty(MapProps.MARKER, markerImage(state))
+                mapLogo(space)?.let { logo ->
+                    addProperty(MapProps.STATE, state.name)
+                    addProperty(MapProps.LOGO, logo)
+                    addProperty(MapProps.LOGO_IMAGE, logoImage(logo, state))
+                }
                 addProperty(MapProps.OPEN, if (state.isOpenNow) 1 else 0)
                 val current = state == MarkerState.OPEN || state == MarkerState.CLOSED
                 addProperty(MapProps.FRESH, if (current) 1 else 0)
