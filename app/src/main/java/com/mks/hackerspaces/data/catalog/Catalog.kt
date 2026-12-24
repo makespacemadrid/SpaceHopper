@@ -75,7 +75,14 @@ private fun complete(space: Space, lab: Lab): Space {
     val location = data.location ?: Location()
     val unplaced = space.coordinates == null
     val contact = data.contact ?: Contact()
-    val published = (data.links.map { it.url } + listOfNotNull(data.website)).map(::linkKey).toSet()
+    // Not again what is already there, be it as a link, a feed or a contact given by handle
+    val feeds = data.feeds?.let { listOfNotNull(it.calendar?.url, it.blog?.url, it.wiki?.url) }.orEmpty()
+    val published = (data.links.map { it.url } + feeds + listOfNotNull(data.website)).map(::linkKey).toSet()
+    val profiles = buildSet {
+        if (contact.twitter != null) addAll(listOf("twitter.com", "x.com"))
+        if (contact.instagram != null) add("instagram.com")
+        if (contact.facebook != null) add("facebook.com")
+    }
     return space.copy(
         lab = lab,
         data = data.copy(
@@ -89,7 +96,9 @@ private fun complete(space: Space, lab: Lab): Space {
                 hint = location.hint ?: lab.addressNotes,
             ),
             contact = contact.copy(phone = contact.phone ?: lab.phone, email = contact.email ?: lab.email),
-            links = data.links + lab.links.filter { linkKey(it) !in published }.map { Link(null, null, it) },
+            links = data.links + lab.links
+                .filter { linkKey(it) !in published && linkKey(it).substringBefore('/') !in profiles }
+                .map { Link(null, null, it) },
         ),
     )
 }

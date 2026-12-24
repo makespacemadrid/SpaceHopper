@@ -1,6 +1,9 @@
 package com.mks.hackerspaces.data.catalog
 
 import com.mks.hackerspaces.data.labs.Lab
+import com.mks.hackerspaces.data.model.Contact
+import com.mks.hackerspaces.data.model.Feed
+import com.mks.hackerspaces.data.model.Feeds
 import com.mks.hackerspaces.ui.space
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -37,6 +40,24 @@ class CatalogTest {
         // The lab's identity leads to the space
         assertEquals(mapOf("fablabs:1" to "https://api.example/madrid"), catalog.merged)
         assertEquals(merged, catalog["fablabs:1"])
+    }
+
+    @Test
+    fun `a profile already given as contact or feed is not repeated as a link`() {
+        val published = api.copy(
+            data = api.data!!.copy(
+                contact = Contact(twitter = "@Make", instagram = "https://instagram.com/make/"),
+                feeds = Feeds(wiki = Feed(null, "https://wiki.example.org/")),
+            ),
+        )
+        val lab = same.copy(
+            links = listOf(
+                "https://twitter.com/@Make", "http://www.instagram.com/make", "http://wiki.example.org",
+                "https://facebook.com/make",
+            ),
+        )
+        val merged = CatalogBuilder().build(listOf(published.copy(data = published.data!!)), listOf(lab.copy(name = api.name)))
+        assertEquals(listOf("https://facebook.com/make"), merged.places.single().data?.links?.map { it.url })
     }
 
     @Test
