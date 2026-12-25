@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tareas por líneas de trabajo (ADR-0014, 0016 y 0022, `docs/DECISIONS/`).
+"""Tareas por líneas de trabajo (ADR-0014, 0016, 0022 y 0025, `docs/DECISIONS/`).
 
 Un fichero por línea de trabajo en `docs/tareas/<slug>.md`; las cerradas en
 `docs/tareas/archivo/AAAA/`. El formato es NUESTRO: este módulo lo lee entero,
@@ -102,12 +102,38 @@ De la idea a la cola (ADR-0022), sólo en las tareas del agente:
   su fichero de detalle con algo escrito; y no esperar a una pregunta abierta.
   Lo comprueba `faltas_de_ficha`.
 - La cola se calcula (`cola`), no se escribe: las `lista` que no esperan a
-  nada, por prioridad de la línea y orden del fichero.
+  nada, en el orden de los hitos (abajo).
 - `devuelta: fecha · motivo`: de `lista` o `en_curso` volvió a `pendiente`. Se
   quita al volver a `lista` o al cerrarla.
 - `revisar: fecha · qué pasó`: la sesión que la llevaba acabó sin cerrarla, o
   el usuario la probó y falla; está `en_curso` y `por:` dice quién la llevó. Se quita al volver a
   encargarla o al cambiarla de estado.
+
+Hitos (ADR-0025), en `docs/tareas/hitos.md`, que nunca es una línea:
+
+    ---
+    siguiente: 3
+    ---
+
+    ## H2 Cualquiera instala Fulcrum sin ayuda
+    - consigue: Un makerspace lo deja funcionando en una tarde
+    - fecha: 2027-02-01
+    - estado: abierto
+
+    ## H1 Los agentes no pisan producción
+    - consigue: Ningún encargo escribe en producción sin que alguien lo apruebe
+    - estado: cerrado
+
+- Su orden en el fichero es su orden de trabajo. `Hn` lo da el script con
+  `siguiente:`, no se reutiliza y no cambia al renombrar ni al reordenar.
+- `hito: H2` en una tarea o un plan, como mucho uno; las tareas de un plan
+  heredan el suyo salvo que lleven otro (`hito_de`). `urgente: sí`, sólo en
+  una tarea del agente: la marca el usuario.
+- La cola: las urgentes; las de los hitos abiertos, en su orden; el resto.
+  Dentro de cada grupo, por prioridad de la línea y orden del fichero.
+- `espera: H2` se cumple al cerrarlo. No confundir con un texto libre, que
+  sólo lo quita alguien.
+- El progreso se calcula (`resumen_de_hitos`); no se escribe.
 """
 from __future__ import annotations
 
@@ -122,13 +148,24 @@ import sys
 import tempfile
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, Iterable, List, Optional, Tuple, Union
 
 #: Versión de este fichero (la copia de cada proyecto se actualiza si es menor).
-VERSION = 17
+VERSION = 20
 
 DIRECTORIO = os.path.join("docs", "tareas")
 ARCHIVO = "archivo"
+#: Los hitos (ADR-0025): el único `.md` de la carpeta, con el README, que no
+#: es una línea.
+HITOS = "hitos"
+RUTA_DE_HITOS = f"docs/tareas/{HITOS}.md"
+
+
+def es_linea(nombre: str) -> bool:
+    """¿Es de una línea este fichero de `docs/tareas/`? Lo preguntan todos los
+    que listan la carpeta."""
+    return nombre.endswith(".md") and nombre not in ("README.md", HITOS + ".md")
+
 
 ESTADOS_DE_LINEA = ("activa", "pausada", "cerrada")
 PRIORIDADES = ("P0", "P1", "P2", "P3")
@@ -149,15 +186,17 @@ TIPOS = ("pregunta", "prueba", "accion")
 #: Los estados que valen para cada tipo (los legados, aparte).
 ESTADOS_DE_PREGUNTA = ("pendiente", "hecha", "descartada")
 ESTADOS_DEL_USUARIO = ("pendiente", "en_curso", "hecha", "descartada")
-CLAVES_DE_TAREA = ("estado", "tipo", "complejidad", "porque", "comprobar", "zona", "nota", "opciones",
+CLAVES_DE_TAREA = ("estado", "tipo", "complejidad", "hito", "urgente", "porque", "comprobar", "zona", "nota", "opciones",
                    "prueba", "donde", "espera", "respuesta", "ref", "por", "devuelta", "revisar",
                    "propuesta", "hecho", "validada", "actualizada")
-#: Las que sólo lleva una tarea del agente (ADR-0022).
-CLAVES_DEL_AGENTE = ("comprobar", "zona", "devuelta", "revisar")
+#: Las que sólo lleva una tarea del agente (ADR-0022 y 0025).
+CLAVES_DEL_AGENTE = ("comprobar", "zona", "devuelta", "revisar", "urgente")
 #: Las que se escriben tras `estado`, en este orden.
 _CLAVES_ESCRITAS = CLAVES_DE_TAREA[1:]
-CLAVES_DE_PLAN = ("estado", "porque", "nota", "ref")
+CLAVES_DE_PLAN = ("estado", "porque", "hito", "nota", "ref")
 CLAVES_DE_CABECERA = ("nombre", "objetivo", "prioridad", "estado", "creada", "enlaces", "siguiente")
+ESTADOS_DE_HITO = ("abierto", "cerrado")
+CLAVES_DE_HITO = ("consigue", "fecha", "estado")
 
 _SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _TAREA = re.compile(r"^(?P<ind> *)- \[(?P<caja>[ xX])\] ?(?P<resto>.*)$")
@@ -189,6 +228,10 @@ class Tarea:
     tipo: Optional[str] = None
     #: baja, media o alta (COMPLEJIDADES); sin ella, no se ha estimado.
     complejidad: Optional[str] = None
+    #: El suyo («H2»); sin él, el de su plan (`hito_de`).
+    hito: Optional[str] = None
+    #: Va antes que los hitos (ADR-0025 §5). La marca el usuario.
+    urgente: bool = False
     #: Para qué sirve, en una línea y en el idioma del usuario.
     porque: Optional[str] = None
     #: Cómo se sabe que está hecha.
@@ -250,6 +293,8 @@ class Plan:
     nota: Optional[str] = None
     #: Para qué sirve el plan, en una línea (lo nuevo lo lleva siempre).
     porque: Optional[str] = None
+    #: El de sus tareas que no lleven otro («H2»).
+    hito: Optional[str] = None
     descartado: bool = False
     tareas: List[Tarea] = field(default_factory=list)
     linea_no: int = 0
@@ -406,16 +451,46 @@ _REF_ENTRADA = re.compile(r"^(?:(?P<linea>[a-z0-9]+(?:-[a-z0-9]+)*)#|#)(?P<n>\d+
 
 @dataclass
 class Espera:
-    #: `entrada`, `fecha` o `texto`.
+    #: `entrada`, `fecha`, `hito` o `texto` (libre: lo quita alguien).
     clase: str
     texto: str
     linea: Optional[str] = None  # sólo `entrada`: None es la misma línea
     n: Optional[int] = None
     fecha: Optional[str] = None
+    hito: Optional[str] = None  # «H2»
+
+
+_HITO = re.compile(r"^H0*(?P<n>[1-9]\d*)$", re.I)
+
+
+def ref_de_hito(texto: Optional[str]) -> Optional[str]:
+    """«H2» si `texto` nombra un hito («h2», « H2 »); None si no."""
+    m = _HITO.match((texto or "").strip())
+    return f"H{m.group('n')}" if m else None
+
+
+def hito_escrito(valor: Optional[str]) -> Optional[str]:
+    """Para cambiar `hito:`: «H2»; vacío lo quita."""
+    if not (valor or "").strip():
+        return None
+    ref = ref_de_hito(valor)
+    if ref is None:
+        raise ErrorDeTareas(f"`hito:` lleva un solo hito, por su número (H2), no «{valor}»")
+    return ref
+
+
+def urgente_escrito(valor: Union[None, bool, str]) -> bool:
+    """`sí` o `no` (o un booleano)."""
+    if isinstance(valor, bool):
+        return valor
+    v = plano(valor or "")
+    if v not in ("si", "true", "no", "false", ""):
+        raise ErrorDeTareas(f"`urgente:` es sí o no, no «{valor}»")
+    return v in ("si", "true")
 
 
 def partir_espera(valor: Optional[str]) -> List[Espera]:
-    """`#12, seguridad#3, 2027-01-15, cuando retiremos las Prusas`."""
+    """`#12, seguridad#3, 2027-01-15, H2, cuando retiremos las Prusas`."""
     salida: List[Espera] = []
     for trozo in (valor or "").split(","):
         trozo = trozo.strip()
@@ -426,6 +501,8 @@ def partir_espera(valor: Optional[str]) -> List[Espera]:
             salida.append(Espera("entrada", trozo, linea=m.group("linea"), n=int(m.group("n"))))
         elif _FECHA.match(trozo):
             salida.append(Espera("fecha", trozo, fecha=trozo))
+        elif ref_de_hito(trozo):
+            salida.append(Espera("hito", ref_de_hito(trozo) or trozo, hito=ref_de_hito(trozo)))
         else:
             salida.append(Espera("texto", trozo))
     return salida
@@ -439,7 +516,7 @@ def espera_escrita(valor: Union[None, str, List[str]]) -> Optional[str]:
         return None
     trozos = valor.split(",") if isinstance(valor, str) else [str(v) for v in valor]
     limpios = [_limpio(t) for t in trozos]
-    limpios = [t for t in limpios if t]
+    limpios = [ref_de_hito(t) or t for t in limpios if t]
     for t in limpios:
         if _FECHA.match(t):
             try:
@@ -677,6 +754,16 @@ def leer(texto: str, slug: str) -> Linea:
                     problemas.append(Problema(no, f"complejidad «{valor}» no vale ({', '.join(COMPLEJIDADES)})"))
                 else:
                     destino.complejidad = c
+            elif clave == "hito":
+                destino.hito = ref_de_hito(valor)
+                if valor and destino.hito is None:
+                    problemas.append(Problema(no, f"`hito: {valor}` de #{destino.n} no vale: uno solo, por su "
+                                                  "número (H2)"))
+            elif clave == "urgente":
+                try:
+                    destino.urgente = urgente_escrito(valor)
+                except ErrorDeTareas as e_:
+                    problemas.append(Problema(no, f"#{destino.n}: {e_}"))
             elif clave == "tipo":
                 tp = _tipo(valor)
                 if tp is None:
@@ -840,7 +927,7 @@ def _texto_de_tarea(t: Tarea) -> List[str]:
     for clave in _CLAVES_ESCRITAS:
         valor = getattr(t, clave)
         if valor:
-            filas.append(f"  - {clave}: {valor}")
+            filas.append(f"  - {clave}: {'sí' if valor is True else valor}")
     return filas
 
 
@@ -871,6 +958,8 @@ def escribir(linea: Linea) -> str:
         filas += ["", f"## #{p.n} {p.titulo}"]
         if p.porque:
             filas.append(f"- porque: {p.porque}")
+        if p.hito:
+            filas.append(f"- hito: {p.hito}")
         if p.ref:
             filas.append(f"- ref: {p.ref}")
         if p.nota:
@@ -882,6 +971,271 @@ def escribir(linea: Linea) -> str:
             for t in p.tareas:
                 filas.extend(_texto_de_tarea(t))
     return "\n".join(filas).rstrip("\n") + "\n"
+
+
+# --------------------------------------------------------------------------
+# Hitos (ADR-0025)
+# --------------------------------------------------------------------------
+
+@dataclass
+class Hito:
+    n: Optional[int]
+    titulo: str
+    #: Qué se tiene al cerrarlo, en el idioma del usuario.
+    consigue: Optional[str] = None
+    fecha: Optional[str] = None
+    estado: str = "abierto"
+    linea_no: int = 0
+
+    @property
+    def id(self) -> str:
+        return f"H{self.n}"
+
+    def cerrado(self) -> bool:
+        return self.estado == "cerrado"
+
+
+@dataclass
+class Hitos:
+    """`hitos.md`. Sin fichero, uno vacío: nada cambia."""
+    lista: List[Hito] = field(default_factory=list)
+    siguiente: int = 1
+    prosa: str = ""
+    problemas: List[Problema] = field(default_factory=list)
+
+    def uno(self, ref: Optional[str]) -> Optional[Hito]:
+        return next((h for h in self.lista if ref and h.id == ref), None)
+
+    def abiertos(self) -> List[Hito]:
+        return [h for h in self.lista if not h.cerrado()]
+
+
+class Lineas(Dict[str, Linea]):
+    """Las líneas de un proyecto, por slug, y sus hitos: lo que hace falta
+    para saber si algo espera y en qué orden va. Donde basta con las líneas
+    vale un dict; sin los hitos, lo que espera a uno sigue esperando."""
+
+    def __init__(self, lineas: Iterable[Linea] = (), hitos: Optional[Hitos] = None):
+        super().__init__((l.slug, l) for l in lineas)
+        self.hitos = hitos
+
+
+def hitos_de(otras: Optional[Dict[str, Linea]]) -> Optional[Hitos]:
+    return getattr(otras, "hitos", None)
+
+
+def _fecha_valida(texto: str) -> bool:
+    try:
+        return bool(_FECHA.match(texto)) and bool(_dt.date.fromisoformat(texto))
+    except ValueError:
+        return False
+
+
+def leer_hitos(texto: Optional[str]) -> Hitos:
+    """`hitos.md` (None: no existe). Nunca falla: lo que no entiende va a
+    `problemas`, y con ellos no se escribe (no se pierde nada)."""
+    hitos = Hitos()
+    if texto is None:
+        return hitos
+    problemas = hitos.problemas
+    filas = texto.splitlines()
+    i = 0
+    while i < len(filas) and not filas[i].strip():
+        i += 1
+    hitos.siguiente = 0
+    if i < len(filas) and filas[i].strip() == "---":
+        inicio = i
+        i += 1
+        while i < len(filas) and filas[i].strip() != "---":
+            clave, _, valor = filas[i].partition(":")
+            if clave.strip() == "siguiente" and valor.strip().isdigit():
+                hitos.siguiente = int(valor)
+            elif filas[i].strip():
+                problemas.append(Problema(i + 1, f"la cabecera de {HITOS}.md sólo lleva `siguiente:` y un número, "
+                                                 f"no «{filas[i].strip()[:50]}» (si es una línea de trabajo, "
+                                                 "cámbiale el nombre: éste es el de los hitos)"))
+            i += 1
+        if i >= len(filas):
+            problemas.append(Problema(inicio + 1, "la cabecera `---` no se cierra"))
+            return hitos
+        i += 1
+    prosa: List[str] = []
+    while i < len(filas) and not filas[i].startswith("## "):
+        if _TAREA.match(filas[i]):
+            problemas.append(Problema(i + 1, f"en {HITOS}.md no hay tareas: van en su línea, con `hito:`"))
+        prosa.append(filas[i])
+        i += 1
+    hitos.prosa = "\n".join(prosa).strip("\n")
+
+    vistas: set = set()
+    for no, fila in enumerate(filas[i:], i + 1):
+        if not fila.strip():
+            continue
+        if fila.startswith("## "):
+            resto = fila[3:].strip()
+            m = re.match(r"^H0*([1-9]\d*)(?:\s+(.*))?$", resto, re.I)
+            n, titulo = (int(m.group(1)), (m.group(2) or "").strip()) if m else (None, resto)
+            if n is None:
+                problemas.append(Problema(no, f"el hito «{resto}» no tiene número `Hn`", True))
+            elif any(h.n == n for h in hitos.lista):
+                problemas.append(Problema(no, f"H{n} repetido"))
+            if not titulo:
+                problemas.append(Problema(no, "hito sin título"))
+            hitos.lista.append(Hito(n=n, titulo=titulo, linea_no=no))
+            vistas = set()
+            continue
+        h = hitos.lista[-1]
+        m = _CLAVE.match(fila)
+        clave, valor = (plano(m.group("clave")), (m.group("valor") or "").strip()) if m else ("", "")
+        if clave not in CLAVES_DE_HITO:
+            problemas.append(Problema(no, f"no se entiende «{fila.strip()[:60]}» en {h.id} "
+                                          f"(valen: {', '.join(CLAVES_DE_HITO)}; la prosa va antes del primero)"))
+        elif clave in vistas:
+            problemas.append(Problema(no, f"`{clave}:` repetida en {h.id}"))
+        elif clave == "estado":
+            h.estado = plano(valor)
+            if h.estado not in ESTADOS_DE_HITO:
+                problemas.append(Problema(no, f"estado «{valor}» no vale en un hito ({', '.join(ESTADOS_DE_HITO)})"))
+        elif clave == "fecha" and valor and not _fecha_valida(valor):
+            problemas.append(Problema(no, f"`fecha: {valor}` de {h.id} no es una fecha AAAA-MM-DD"))
+        else:
+            setattr(h, clave, valor or None)
+        vistas.add(clave)
+    maximo = max((h.n for h in hitos.lista if h.n), default=0)
+    if hitos.siguiente <= maximo or not hitos.siguiente:
+        problemas.append(Problema(1, f"`siguiente:` tiene que ser mayor que {maximo}", True))
+    return hitos
+
+
+def escribir_hitos(hitos: Hitos) -> str:
+    """La forma canónica; se niega si hay algo que no se entendió."""
+    malos = [p for p in hitos.problemas if not p.arreglable]
+    if malos:
+        raise ErrorDeTareas(f"{RUTA_DE_HITOS} tiene problemas; arréglalos antes (`tareas comprueba`):\n  "
+                            + "\n  ".join(str(p) for p in malos))
+    hitos.siguiente = max([hitos.siguiente, 1, *(h.n + 1 for h in hitos.lista if h.n)])
+    for h in hitos.lista:
+        if h.n is None:
+            h.n, hitos.siguiente = hitos.siguiente, hitos.siguiente + 1
+    hitos.problemas = []
+    filas = ["---", f"siguiente: {hitos.siguiente}", "---"]
+    if hitos.prosa.strip():
+        filas += ["", hitos.prosa.strip("\n")]
+    for h in hitos.lista:
+        filas += ["", f"## {h.id} {h.titulo}"]
+        filas += [f"- {clave}: {getattr(h, clave)}" for clave in CLAVES_DE_HITO if getattr(h, clave)]
+    return "\n".join(filas) + "\n"
+
+
+def un_hito(hitos: Hitos, consulta: str) -> Hito:
+    h = hitos.uno(ref_de_hito(consulta))
+    if h is None:
+        hay = "; ".join(f"{x.id} {x.titulo[:50]}" for x in hitos.lista) or "ninguno"
+        raise ErrorDeTareas(f"no hay ningún hito «{consulta}» (hay: {hay})")
+    return h
+
+
+def nuevo_hito(hitos: Hitos, titulo: str, consigue: Optional[str], *, fecha: Optional[str] = None,
+               antes_de: Optional[str] = None) -> Hito:
+    """Al final, o antes de otro."""
+    if not _limpio(consigue):
+        raise ErrorDeTareas("un hito dice qué se consigue (`consigue:`, why), en una línea y en el idioma del "
+                            "usuario")
+    h = Hito(n=max([hitos.siguiente, 1, *(x.n + 1 for x in hitos.lista if x.n)]), titulo=_titulo(titulo, "el hito"))
+    if fecha and not _fecha_valida(fecha.strip()):
+        raise ErrorDeTareas(f"«{fecha}» no es una fecha AAAA-MM-DD")
+    if antes_de:
+        un_hito(hitos, antes_de)
+    hitos.lista.append(h)
+    hitos.siguiente = (h.n or 0) + 1
+    return cambiar_hito(hitos, h.id, consigue=consigue, fecha=fecha, antes_de=antes_de or None)
+
+
+def cambiar_hito(hitos: Hitos, consulta: str, *, titulo: Optional[str] = None, consigue: Optional[str] = None,
+                 fecha: Optional[str] = None, estado: Optional[str] = None,
+                 antes_de: Optional[str] = None) -> Hito:
+    """None no toca; `fecha=""` la quita; `antes_de`: el hito delante del que
+    va, o "" para el final. Cerrarlo lo decide el usuario: lo comprueba quien
+    llama."""
+    h = un_hito(hitos, consulta)
+    if fecha and not _fecha_valida(fecha.strip()):
+        raise ErrorDeTareas(f"«{fecha}» no es una fecha AAAA-MM-DD")
+    if estado is not None and plano(estado) not in ESTADOS_DE_HITO:
+        raise ErrorDeTareas(f"un hito está {' o '.join(ESTADOS_DE_HITO)}, no «{estado}»")
+    if consigue is not None and not _limpio(consigue):
+        raise ErrorDeTareas(f"{h.id} necesita su `consigue:`: cámbialo, no lo quites")
+    delante = un_hito(hitos, antes_de) if antes_de else None
+    if titulo is not None:
+        h.titulo = _titulo(titulo, "el hito")
+    if consigue is not None:
+        h.consigue = _limpio(consigue)
+    if fecha is not None:
+        h.fecha = fecha.strip() or None
+    if estado is not None:
+        h.estado = plano(estado)
+    if antes_de is not None and delante is not h:
+        hitos.lista.remove(h)
+        hitos.lista.insert(hitos.lista.index(delante) if delante else len(hitos.lista), h)
+    return h
+
+
+def hito_de(t: Tarea, linea: Linea) -> Optional[str]:
+    """El suyo o, si no lleva, el de su plan (ADR-0025 §3)."""
+    plan = None if t.hito else next((p for p in linea.planes if any(x is t for x in p.tareas)), None)
+    return t.hito or (plan.hito if plan else None)
+
+
+def _comprobar_hitos(linea: Linea, x: Union[Tarea, Plan], otras: Optional[Dict[str, Linea]]) -> None:
+    """Lo que se acaba de escribir en `hito:` y `espera:` vale."""
+    malos = _hitos_que_fallan(linea, x, hitos_de(otras))
+    if malos:
+        raise ErrorDeTareas(f"#{x.n}: {'; '.join(malos)}")
+
+
+def _hitos_que_fallan(linea: Linea, x: Union[Tarea, Plan], hitos: Optional[Hitos]) -> List[str]:
+    esperados = [e.hito for e in partir_espera(getattr(x, "espera", None)) if e.clase == "hito"]
+    salida = []
+    if hitos is not None:
+        for clave, ref in [("hito", x.hito), *(("espera", e) for e in esperados)]:
+            if ref and hitos.uno(ref) is None:
+                hay = ", ".join(h.id for h in hitos.lista) or "ninguno"
+                salida.append(f"`{clave}: {ref}`: no hay ese hito en {RUTA_DE_HITOS} (hay: {hay})")
+    if isinstance(x, Tarea) and not x.cerrada() and hito_de(x, linea) in esperados:
+        salida.append(f"espera a {hito_de(x, linea)}, que es su propio hito: no se cerraría nunca")
+    return salida
+
+
+def avisos_de_hitos(linea: Linea, hitos: Hitos) -> List[str]:
+    """Los `hito:` y las esperas que nombran uno que no está."""
+    return [f"#{x.n} {m}" for x in linea.numerados() for m in _hitos_que_fallan(linea, x, hitos)]
+
+
+def resumen_de_hitos(otras: Dict[str, Linea], fecha: Optional[str] = None) -> List[Dict[str, object]]:
+    """Los hitos en su orden, con su progreso (las tareas del agente, sin
+    borradores ni descartadas, como el de una línea o un plan) y sus tareas.
+    `abiertas`: todo lo que falta por cerrar, borradores y lo del usuario
+    incluidos; sin ninguna y con algo hecho, `por_cerrar`. Lo de una línea
+    archivada no se cuenta."""
+    hitos = hitos_de(otras)
+    salida: List[Dict[str, object]] = []
+    en_orden = sorted(otras.values(), key=lambda l: (l.prioridad, l.slug))
+    for orden, h in enumerate(hitos.lista if hitos else [], 1):
+        suyas = [(l, p, t) for l in en_orden for p in [None, *l.planes]
+                 for t in (p.tareas if p else l.sueltas) if (t.hito or (p.hito if p else None)) == h.id]
+        hechas, total = _progreso([t for _, _, t in suyas])
+        abiertas = sum(1 for _, _, t in suyas if not t.cerrada())
+        salida.append({
+            "id": h.id, "titulo": h.titulo, "consigue": h.consigue, "fecha": h.fecha, "estado": h.estado,
+            "orden": orden, "hechas": hechas, "total": total, "abiertas": abiertas,
+            "por_cerrar": not h.cerrado() and not abiertas and any(t.estado == "hecha" for _, _, t in suyas),
+            "planes": [{"linea": l.slug, "n": p.n, "titulo": p.titulo}
+                       for l in en_orden for p in l.planes if p.hito == h.id],
+            "tareas": [{"linea": l.slug, "n": t.n, "titulo": t.titulo, "estado": t.estado,
+                        **({"tipo": t.tipo} if t.tipo else {}), **({"urgente": True} if t.urgente else {}),
+                        **({"plan": p.n} if p else {}),
+                        **({"en_cola": en_cola(t, l, otras, fecha)} if t.estado == "lista" else {})}
+                       for l, p, t in suyas]})
+    return salida
 
 
 # --------------------------------------------------------------------------
@@ -980,6 +1334,8 @@ def nueva_linea(nombre: str, *, slug: Optional[str] = None, prioridad: str = "P2
     slug = slug or slug_de(nombre)
     if not _SLUG.match(slug):
         raise ErrorDeTareas(f"slug «{slug}» no vale: minúsculas, números y guiones")
+    if not es_linea(slug + ".md"):
+        raise ErrorDeTareas(f"una línea no se puede llamar «{slug}»: {slug}.md es el fichero de los hitos")
     prioridad = prioridad.upper()
     if prioridad not in PRIORIDADES:
         raise ErrorDeTareas(f"prioridad «{prioridad}» no vale ({', '.join(PRIORIDADES)})")
@@ -1144,10 +1500,6 @@ def _es_pregunta(titulo: str) -> bool:
     return t.startswith("¿") or t.endswith("?") or plano(t).startswith("decidir")
 
 
-#: Las líneas de un proyecto, por slug.
-Lineas = Dict[str, "Linea"]
-
-
 def faltas(t: Tarea) -> Dict[str, str]:
     """Lo que le falta a una entrada para que el usuario entienda qué se le
     pide (gestor-de-proyectos#55): clave → qué hacer. Lo nuevo no puede
@@ -1193,7 +1545,7 @@ def detalle_escrito(texto: Optional[str]) -> bool:
     return any(not f.startswith("#") for f in filas)
 
 
-def _pregunta_abierta(e: Espera, linea: Linea, otras: Optional[Lineas]) -> bool:
+def _pregunta_abierta(e: Espera, linea: Linea, otras: Optional[Dict[str, Linea]]) -> bool:
     if e.clase != "entrada":
         return False
     donde = linea if e.linea in (None, linea.slug) else (otras or {}).get(e.linea or "")
@@ -1202,7 +1554,7 @@ def _pregunta_abierta(e: Espera, linea: Linea, otras: Optional[Lineas]) -> bool:
 
 
 def faltas_de_ficha(t: Tarea, linea: Linea, detalle: Optional[str] = None,
-                    otras: Optional[Lineas] = None) -> Dict[str, str]:
+                    otras: Optional[Dict[str, Linea]] = None) -> Dict[str, str]:
     """Lo que le falta a una tarea del agente para ser `lista` (ADR-0022 §2):
     clave → qué hacer; vacío, la ficha está completa. `detalle`: el texto de
     su fichero de detalle, o None si no lo tiene. `otras`: las demás líneas,
@@ -1229,7 +1581,7 @@ def faltas_de_ficha(t: Tarea, linea: Linea, detalle: Optional[str] = None,
     return salida
 
 
-def _exigir_ficha(t: Tarea, linea: Linea, detalle: Optional[str], otras: Optional[Lineas],
+def _exigir_ficha(t: Tarea, linea: Linea, detalle: Optional[str], otras: Optional[Dict[str, Linea]],
                   antes: Optional[Dict[str, str]] = None) -> None:
     """Todo lo que falta, de una vez. Con `antes` (ya era `lista`), sólo lo
     que el cambio estropea."""
@@ -1248,7 +1600,8 @@ def anadir(linea: Linea, titulo: str, *, plan: Optional[str] = None, estado: str
            complejidad: Optional[str] = None, tipo: Optional[str] = None, porque: Optional[str] = None,
            prueba: Union[None, str, List[str]] = None, donde: Optional[str] = None,
            espera: Union[None, str, List[str]] = None, comprobar: Optional[str] = None,
-           zona: Union[None, str, List[str]] = None, otras: Optional[Lineas] = None) -> Tarea:
+           zona: Union[None, str, List[str]] = None, hito: Optional[str] = None,
+           urgente: Union[None, bool, str] = None, otras: Optional[Dict[str, Linea]] = None) -> Tarea:
     """`actualizada`: sólo al importar algo que viene de antes (su fecha real,
     p. ej. del historial de git); si no, hoy.
 
@@ -1279,6 +1632,7 @@ def anadir(linea: Linea, titulo: str, *, plan: Optional[str] = None, estado: str
               opciones=opciones_escritas(opciones), tipo=tipo, porque=_limpio(porque),
               prueba=prueba, donde=_limpio(donde), espera=espera,
               comprobar=_limpio(comprobar), zona=zona_escrita(zona),
+              hito=hito_escrito(hito), urgente=urgente_escrito(urgente),
               actualizada=actualizada or hoy())
     _comprobar_claves_de_tipo(t)
     _exigir(t)
@@ -1286,7 +1640,13 @@ def anadir(linea: Linea, titulo: str, *, plan: Optional[str] = None, estado: str
     _comprobar_entradas(linea, espera, t.n, "espera")
     if estado == "lista":
         _exigir_ficha(t, linea, None, otras)  # recién creada, no tiene detalle
-    (destino.tareas if destino is not None else linea.sueltas).append(t)
+    donde_va = destino.tareas if destino is not None else linea.sueltas
+    donde_va.append(t)
+    try:
+        _comprobar_hitos(linea, t, otras)  # ya en su sitio: puede heredar el del plan
+    except ErrorDeTareas:
+        donde_va.pop()
+        raise
     linea.siguiente += 1
     return t
 
@@ -1321,7 +1681,8 @@ def tarea_de_plan(x: TareaDePlan) -> Tuple[str, Optional[str], Optional[str]]:
 
 def nuevo_plan(linea: Linea, titulo: str, *, ref: Optional[str] = None, nota: Optional[str] = None,
                tareas: Optional[List[TareaDePlan]] = None, estado_de_las_tareas: str = "pendiente",
-               porque: Optional[str] = None) -> Plan:
+               porque: Optional[str] = None, hito: Optional[str] = None,
+               otras: Optional[Dict[str, Linea]] = None) -> Plan:
     """Un plan, con sus tareas si se dan (en el estado indicado). El plan y
     cada tarea llevan su `porque` (gestor-de-proyectos#55): una tarea es
     {titulo, porque[, nota, complejidad, comprobar, zona]} o «título | porque»."""
@@ -1339,7 +1700,9 @@ def nuevo_plan(linea: Linea, titulo: str, *, ref: Optional[str] = None, nota: Op
                             f"{', '.join('«' + s[:50] + '»' for s in sin[:5])}. Pásalas como "
                             "{title, why} (o «título | porque» en la línea de órdenes)")
     normalizar(linea)
-    p = Plan(n=linea.siguiente, titulo=titulo, ref=_limpio(ref), nota=_limpio(nota), porque=_limpio(porque))
+    p = Plan(n=linea.siguiente, titulo=titulo, ref=_limpio(ref), nota=_limpio(nota), porque=_limpio(porque),
+             hito=hito_escrito(hito))
+    _comprobar_hitos(linea, p, otras)
     linea.planes.append(p)
     linea.siguiente += 1
     for titulo_, porque_, nota_, ficha in partidas:
@@ -1349,8 +1712,17 @@ def nuevo_plan(linea: Linea, titulo: str, *, ref: Optional[str] = None, nota: Op
 
 
 def editar_plan(linea: Linea, consulta: str, *, titulo: Optional[str] = None, ref: Optional[str] = None,
-                nota: Optional[str] = None, porque: Optional[str] = None) -> Plan:
+                nota: Optional[str] = None, porque: Optional[str] = None, hito: Optional[str] = None,
+                otras: Optional[Dict[str, Linea]] = None) -> Plan:
     p = un_plan(linea, consulta)
+    if hito is not None:
+        antes, p.hito = p.hito, hito_escrito(hito)
+        try:
+            for x in (p, *p.tareas):
+                _comprobar_hitos(linea, x, otras)
+        except ErrorDeTareas:
+            p.hito = antes
+            raise
     if titulo is not None:
         p.titulo = _titulo(titulo, "el plan")
     if porque is not None:
@@ -1384,7 +1756,8 @@ def marcar(linea: Linea, consulta: str, *, estado: Optional[str] = None, nota: O
            prueba: Union[None, str, List[str]] = None, donde: Optional[str] = None,
            espera: Union[None, str, List[str]] = None, comprobar: Optional[str] = None,
            zona: Union[None, str, List[str]] = None, revisar: Optional[str] = None,
-           detalle: Optional[str] = None, otras: Optional[Lineas] = None) -> Tarea:
+           detalle: Optional[str] = None, hito: Optional[str] = None,
+           urgente: Union[None, bool, str] = None, otras: Optional[Dict[str, Linea]] = None) -> Tarea:
     """Cambia una tarea y la deja `actualizada` hoy (o en la fecha dada, al
     importar). No se imponen transiciones (el usuario puede
     corregir cualquier cosa), sí los invariantes: nota obligatoria donde toca,
@@ -1404,7 +1777,7 @@ def marcar(linea: Linea, consulta: str, *, estado: Optional[str] = None, nota: O
         return _marcar(linea, t, estado=estado, nota=nota, por=por, hecho=hecho, titulo=titulo, ref=ref,
                        actualizada=actualizada, opciones=opciones, complejidad=complejidad, tipo=tipo,
                        porque=porque, prueba=prueba, donde=donde, espera=espera, comprobar=comprobar,
-                       zona=zona, revisar=revisar, detalle=detalle, otras=otras)
+                       zona=zona, revisar=revisar, detalle=detalle, hito=hito, urgente=urgente, otras=otras)
     except ErrorDeTareas:
         t.__dict__.update(copia)  # un cambio que no vale no deja nada a medias
         raise
@@ -1412,7 +1785,7 @@ def marcar(linea: Linea, consulta: str, *, estado: Optional[str] = None, nota: O
 
 def _marcar(linea: Linea, t: Tarea, *, estado, nota, por, hecho, titulo, ref, actualizada, opciones,
             complejidad, tipo, porque, prueba, donde, espera, comprobar, zona, revisar, detalle,
-            otras) -> Tarea:
+            hito, urgente, otras) -> Tarea:
     antes = faltas(t)
     era_lista = t.estado == "lista"
     ficha_antes = faltas_de_ficha(t, linea, detalle, otras) if era_lista else None
@@ -1454,6 +1827,12 @@ def _marcar(linea: Linea, t: Tarea, *, estado, nota, por, hecho, titulo, ref, ac
         t.comprobar = _limpio(comprobar)
     if zona is not None:
         t.zona = zona_escrita(zona)
+    if urgente is not None:
+        t.urgente = urgente_escrito(urgente)
+    if hito is not None:
+        t.hito = hito_escrito(hito)
+    if hito is not None or espera is not None:
+        _comprobar_hitos(linea, t, otras)
     _comprobar_claves_de_tipo(t)
     _exigir(t, antes)  # no deja sin contexto lo que lo tenía
     if estado is not None:
@@ -1616,6 +1995,46 @@ def aprobar(linea: Linea, consulta: str) -> Union[Tarea, Plan]:
     return x.tocar()
 
 
+def borrador_por_decidir(t: Tarea, fecha: Optional[str] = None) -> bool:
+    """Un borrador que no está aplazado a una fecha por llegar."""
+    return t.estado == "borrador" and not any(
+        e.clase == "fecha" and (fecha or hoy()) < (e.fecha or "") for e in partir_espera(t.espera))
+
+
+def _borradores_de(linea: Linea, consulta: str) -> Tuple[Union[Tarea, Plan], List[Tarea]]:
+    """El borrador, o el plan, y los borradores que se deciden con él."""
+    x = algo(linea, consulta)
+    borradores = [t for t in (x.tareas if isinstance(x, Plan) else [x]) if t.estado == "borrador"]
+    if not borradores:
+        raise ErrorDeTareas(f"el plan #{x.n} no tiene tareas en borrador" if isinstance(x, Plan)
+                            else f"#{x.n} no es un borrador (está en `{x.estado}`)")
+    return x, borradores
+
+
+def descartar_borrador(linea: Linea, consulta: str, nota: Optional[str]) -> Union[Tarea, Plan]:
+    """El usuario no lo quiere, y dice por qué. De un plan ya empezado sólo
+    se descartan sus borradores: lo demás sigue."""
+    x, borradores = _borradores_de(linea, consulta)
+    _comprobar_nota("descartada", nota, x.n)
+    if isinstance(x, Plan) and all(t.cerrada() or t.estado == "borrador" for t in x.tareas):
+        return descartar_plan(linea, consulta, nota or "")
+    for t in borradores:
+        marcar(linea, str(t.n), estado="descartada", nota=nota)
+    return x
+
+
+def aplazar_borrador(linea: Linea, consulta: str, fecha: Optional[str]) -> Union[Tarea, Plan]:
+    """Sigue en borrador y no vuelve a salir hasta `fecha`. Lo demás a lo
+    que ya esperaba se conserva."""
+    x, borradores = _borradores_de(linea, consulta)
+    hasta = _limpio(fecha) or ""
+    if not _fecha_valida(hasta) or hasta <= hoy():
+        raise ErrorDeTareas(f"#{x.n}: falta hasta qué día, posterior a hoy (AAAA-MM-DD)")
+    for t in borradores:
+        marcar(linea, str(t.n), espera=[e.texto for e in partir_espera(t.espera) if e.clase != "fecha"] + [hasta])
+    return x
+
+
 def convertir_en_plan(linea: Linea, consulta: str) -> Plan:
     """Una tarea suelta que ha crecido pasa a ser un plan: el plan se queda
     su número, su título y su `ref:`; dentro queda una tarea (número nuevo)
@@ -1624,8 +2043,8 @@ def convertir_en_plan(linea: Linea, consulta: str) -> Plan:
     if t not in linea.sueltas:
         raise ErrorDeTareas(f"#{t.n} ya está en un plan")
     normalizar(linea)
-    p = Plan(n=t.n, titulo=t.titulo, ref=t.ref)
-    t.n, t.ref = linea.siguiente, None
+    p = Plan(n=t.n, titulo=t.titulo, ref=t.ref, hito=t.hito)
+    t.n, t.ref, t.hito = linea.siguiente, None, None
     if t.estado == "lista":  # ha crecido: su ficha (y su detalle, que se queda el plan) ya no vale
         t.estado, t.devuelta = "pendiente", f"{hoy()} · convertida en plan"
     linea.siguiente += 1
@@ -1639,7 +2058,9 @@ def convertir_en_plan(linea: Linea, consulta: str) -> Plan:
 # Lo que contesta el usuario, y a qué se espera (ADR-0016 §3-4)
 # --------------------------------------------------------------------------
 
-RESULTADOS = ("funciona", "falla")
+RESULTADOS = ("funciona", "falla", "no_me_importa")
+#: Lo que queda en `respuesta:` de una prueba que el usuario cierra sin probar.
+NO_ME_IMPORTA = "no me importa"
 TOPE_DE_RESUMEN = 300
 
 
@@ -1666,7 +2087,8 @@ def contestar(linea: Linea, consulta: str, texto: Optional[str] = None, *,
     - Pregunta: `texto` (la opción elegida o lo que diga) → `hecha` con `respuesta:`.
     - Acción: «hecho», o lo que salió → `hecha`.
     - Prueba: `resultado` funciona → `hecha` y valida las tareas de `prueba:`;
-      falla → las deja por revisar (`en_curso` con lo que falló en `revisar:`),
+      no_me_importa → `hecha` sin tocar lo que probaba, que sigue hecho y sin
+      validar; falla → las deja por revisar (`en_curso` con lo que falló en `revisar:`),
       y la prueba se queda abierta esperándolas.
 
     Devuelve la entrada y los efectos sobre otras líneas, que aplica quien
@@ -1690,11 +2112,15 @@ def contestar(linea: Linea, consulta: str, texto: Optional[str] = None, *,
         marcar(linea, str(t.n), estado="hecha")
         t.respuesta, t.espera = _resumen_de_respuesta(texto or "hecho"), None
         return t, efectos
-    r = plano((resultado or "").strip())
+    r = plano((resultado or "").strip()).replace(" ", "_")
     if r not in RESULTADOS:
-        raise ErrorDeTareas(f"#{t.n} es una prueba: ¿funciona o falla?")
+        raise ErrorDeTareas(f"#{t.n} es una prueba: ¿funciona, falla o no te importa?")
     if r == "falla" and not texto:
         raise ErrorDeTareas(f"#{t.n}: falta qué falló")
+    if r == "no_me_importa":
+        marcar(linea, str(t.n), estado="hecha")
+        t.respuesta, t.espera = _resumen_de_respuesta(NO_ME_IMPORTA + (f": {texto}" if texto else "")), None
+        return t, efectos
     probadas = entradas_de(t.prueba)
     if r == "funciona":
         for otra, n in probadas:
@@ -1717,6 +2143,88 @@ def contestar(linea: Linea, consulta: str, texto: Optional[str] = None, *,
     if t.estado == "en_curso":
         t.estado = "pendiente"
     return t.tocar(), efectos
+
+
+#: Cuántos días se sigue enseñando lo contestado como parte de su ronda.
+DIAS_DE_RONDA = 2
+
+
+def contestada(t: Tarea, fecha: Optional[str] = None) -> Optional[Dict[str, str]]:
+    """{resultado, fecha} de una prueba contestada hace poco: lo que lleva la
+    ronda, se mire desde donde se mire (gestor-de-proyectos#73). Una que falló
+    lo es mientras espera el arreglo; cuando vuelve a tocar, ya no."""
+    if t.tipo != "prueba" or not t.respuesta or not (t.estado == "hecha" or (not t.cerrada() and t.espera)):
+        return None
+    dicho = plano(t.respuesta)
+    r = next((x for x in RESULTADOS if dicho.startswith(x.replace("_", " "))), None)
+    if r is None or (r == "falla") == (t.estado == "hecha"):
+        return None
+    cuando = t.hecho if t.estado == "hecha" and _FECHA.match(t.hecho or "") else t.actualizada
+    if not _fecha_valida(cuando or ""):
+        return None
+    pasados = (_dt.date.fromisoformat(fecha or hoy()) - _dt.date.fromisoformat(cuando or "")).days
+    return {"resultado": r, "fecha": cuando or ""} if pasados < DIAS_DE_RONDA else None
+
+
+# --------------------------------------------------------------------------
+# Dónde se hace lo del usuario (gestor-de-proyectos#73)
+# --------------------------------------------------------------------------
+#
+# `donde:` es texto libre. Si empieza por un sitio y dos puntos («Móvil: con la
+# red cortada»), manda; si no, se deduce de lo que dice.
+
+LUGARES = {"movil": "Móvil", "ordenador": "Ordenador", "taller": "Taller"}
+#: Una máquina con nombre es otro sitio: `maquina:Phobos`.
+MAQUINA = "maquina:"
+#: Lo más difícil de tener a mano manda: «móvil con una placa» es del taller.
+_PISTAS_DE_LUGAR = (
+    ("taller", re.compile(r"\b(placas?|dispositivos?|esp ?32|esp8266|arduino|raspberry|pico|usb|otg|ch34\d|cp210\d|"
+                          r"ble|bluetooth|camaras?|cnc|grbl|laser|impresoras?|marlin|taller|nanovna|hardware)\b")),
+    ("movil", re.compile(r"\b(movil(es)?|telefono|tabletas?|tablets?|android|iphone|ipad|ios|pwa)\b")),
+    ("ordenador", re.compile(r"\b(fulcrum|navegador(es)?|chrome|firefox|safari|edge|web|chats?|escritorio|ordenador|"
+                             r"sesion|https?)\b")),
+)
+#: Lo que nombra un sitio sin lugar a dudas: para avisar de que hay pasos en otro.
+_TAMBIEN = {"taller": re.compile(r"\b(placas?|taller)\b"), "movil": _PISTAS_DE_LUGAR[1][1],
+            "ordenador": re.compile(r"\b(ordenador|navegador(es)?|escritorio)\b")}
+
+
+def _lugar_escrito(donde: str, maquinas: Iterable[str]) -> Tuple[Optional[str], str]:
+    """El sitio dicho delante («Móvil: …») y el resto del texto."""
+    cabeza, _, resto = donde.partition(":")
+    q = plano(cabeza.strip())
+    if q in LUGARES:
+        return q, resto.strip()
+    for m in maquinas:
+        if q and q == plano(m):
+            return MAQUINA + m, resto.strip()
+    return None, donde.strip()
+
+
+def lugar_de(donde: Optional[str], maquinas: Iterable[str] = ()) -> Tuple[Optional[str], List[str]]:
+    """En qué sitio se hace (`LUGARES` o `maquina:<nombre>`; None si no se
+    sabe) y en qué otros hay también pasos. Lo que va entre paréntesis y el
+    nombre de un proyecto son detalle: «proyecto ESP32 POV-Line» no pide placa."""
+    maquinas = list(maquinas)
+    escrito, resto = _lugar_escrito(donde or "", maquinas)
+    texto = re.sub(r"\([^)]*\)|\bproyecto [^,;(]*", " ", plano(resto))
+    nombrada = next((m for m in maquinas if plano(m) and re.search(rf"\b{re.escape(plano(m))}\b", texto)), None)
+    lugar = escrito or (MAQUINA + nombrada if nombrada else
+                        next((l for l, pista in _PISTAS_DE_LUGAR if pista.search(texto)), None))
+    return lugar, [l for l, pista in _TAMBIEN.items() if lugar and l != lugar and pista.search(texto)]
+
+
+def con_lugar(donde: Optional[str], lugar: str, maquinas: Iterable[str] = ()) -> str:
+    """El `donde:` con ese sitio delante, sin perder lo que ya decía."""
+    maquinas = list(maquinas)
+    if lugar in LUGARES:
+        nombre = LUGARES[lugar]
+    else:
+        nombre = next((m for m in maquinas if lugar == MAQUINA + m), "")
+        if not nombre:
+            raise ErrorDeTareas(f"no conozco el sitio «{lugar}» ({', '.join([*LUGARES, *(MAQUINA + m for m in maquinas)])})")
+    _, resto = _lugar_escrito(donde or "", maquinas)
+    return f"{nombre}: {resto}" if resto else nombre
 
 
 #: Cómo empieza en `revisar:` lo que el usuario probó y falla.
@@ -1762,15 +2270,16 @@ def aplicar_efecto(linea: Linea, efecto: Efecto) -> Optional[Tarea]:
 
 
 def aplazar(linea: Linea, consulta: str, espera: Union[str, List[str]], *,
-            detalle: Optional[str] = None, otras: Optional[Lineas] = None) -> Tarea:
-    """Deja una entrada esperando a algo: otra entrada, una fecha o un hito.
+            detalle: Optional[str] = None, otras: Optional[Dict[str, Linea]] = None) -> Tarea:
+    """Deja una entrada esperando a algo: otra entrada, una fecha, un hito
+    o lo que tenga que pasar, en texto.
     Una `lista` lo sigue siendo: entra en la cola cuando se cumpla.
     «Más adelante» sin decir hasta cuándo no vale (ADR-0016, decisión 1)."""
     escrita = espera_escrita(espera)
     if not escrita:
-        raise ErrorDeTareas("falta hasta cuándo o hasta qué (una entrada #n, una fecha o un hito)")
+        raise ErrorDeTareas("falta hasta cuándo o hasta qué (una entrada #n, una fecha, un hito H2 o qué tiene que pasar)")
     if plano(escrita) in ("mas adelante", "luego", "despues", "ya veremos"):
-        raise ErrorDeTareas("«más adelante» no dice hasta cuándo: pon una fecha, una entrada o un hito")
+        raise ErrorDeTareas("«más adelante» no dice hasta cuándo: pon una fecha, una entrada, un hito o qué tiene que pasar")
     t = una(linea, consulta)
     if t.cerrada():
         raise ErrorDeTareas(f"#{t.n} ya está cerrada")
@@ -1783,14 +2292,18 @@ def aplazar(linea: Linea, consulta: str, espera: Union[str, List[str]], *,
     return marcar(linea, str(t.n), espera=escrita, estado=estado, nota=nota, detalle=detalle, otras=otras)
 
 
-def espera_cumplida(e: Espera, linea: Linea, otras: Optional[Lineas] = None,
+def espera_cumplida(e: Espera, linea: Linea, otras: Optional[Dict[str, Linea]] = None,
                     fecha: Optional[str] = None) -> Optional[bool]:
-    """True si ya se cumplió, False si no, None si no se sabe (un hito en
-    texto, que lo reactiva el usuario, o una línea que no está)."""
+    """True si ya se cumplió, False si no, None si no se sabe (un texto
+    libre, que lo quita alguien, o una línea o un hito que no están)."""
     if e.clase == "fecha":
         return (fecha or hoy()) >= (e.fecha or "")
     if e.clase == "texto":
         return None
+    if e.clase == "hito":
+        hitos = hitos_de(otras)
+        h = hitos.uno(e.hito) if hitos else None
+        return h.cerrado() if h else None
     donde = linea if e.linea in (None, linea.slug) else (otras or {}).get(e.linea or "")
     if donde is None:
         return None
@@ -1801,13 +2314,13 @@ def espera_cumplida(e: Espera, linea: Linea, otras: Optional[Lineas] = None,
     return x.cerrada()
 
 
-def esperas_pendientes(t: Tarea, linea: Linea, otras: Optional[Lineas] = None,
+def esperas_pendientes(t: Tarea, linea: Linea, otras: Optional[Dict[str, Linea]] = None,
                        fecha: Optional[str] = None) -> List[Espera]:
     """Lo de `espera:` que aún no se ha cumplido."""
     return [e for e in partir_espera(t.espera) if espera_cumplida(e, linea, otras, fecha) is not True]
 
 
-def esta_desbloqueada(t: Tarea, linea: Linea, otras: Optional[Lineas] = None,
+def esta_desbloqueada(t: Tarea, linea: Linea, otras: Optional[Dict[str, Linea]] = None,
                       fecha: Optional[str] = None) -> bool:
     """Esperaba algo y ya se cumplió todo: vuelve a estar disponible."""
     return bool(t.espera) and not t.cerrada() and not esperas_pendientes(t, linea, otras, fecha)
@@ -1817,7 +2330,7 @@ def esta_desbloqueada(t: Tarea, linea: Linea, otras: Optional[Lineas] = None,
 # La cola (ADR-0022 §3)
 # --------------------------------------------------------------------------
 
-def en_cola(t: Tarea, linea: Linea, otras: Optional[Lineas] = None, fecha: Optional[str] = None) -> bool:
+def en_cola(t: Tarea, linea: Linea, otras: Optional[Dict[str, Linea]] = None, fecha: Optional[str] = None) -> bool:
     """`lista`, sin esperas por cumplir y con su ficha. Editando el fichero a
     mano se puede escribir `estado: lista` sin ella: no entra (el detalle no
     se mira aquí; lo avisa `comprueba`)."""
@@ -1825,15 +2338,29 @@ def en_cola(t: Tarea, linea: Linea, otras: Optional[Lineas] = None, fecha: Optio
             and not set(faltas_de_ficha(t, linea, None, otras)) - {"detalle"})
 
 
-def cola(lineas: List[Linea], fecha: Optional[str] = None) -> List[Tuple[Linea, Tarea]]:
-    """Lo que se puede encargar, en orden: prioridad de la línea y, dentro, el
-    orden del fichero. A igual prioridad, por el slug de la línea."""
-    otras = {l.slug: l for l in lineas}
-    return [(l, t) for l in sorted(lineas, key=lambda x: (x.prioridad, x.slug)) if l.estado != "cerrada"
-            for t in l.todas() if en_cola(t, l, otras, fecha)]
+def _puesto(t: Tarea, linea: Linea, hitos: Optional[Hitos]) -> Tuple[int, int]:
+    """Su grupo en la cola (ADR-0025 §4): las urgentes, las de cada hito
+    abierto en el orden de los hitos, y el resto."""
+    if t.urgente:
+        return 0, 0
+    abiertos = [h.id for h in hitos.abiertos()] if hitos else []
+    ref = hito_de(t, linea)
+    return (1, abiertos.index(ref)) if ref in abiertos else (2, 0)
 
 
-def solapes(t: Tarea, linea: Linea, otras: Optional[Lineas] = None) -> List[Dict[str, object]]:
+def cola(lineas: Iterable[Linea], fecha: Optional[str] = None,
+         hitos: Optional[Hitos] = None) -> List[Tuple[Linea, Tarea]]:
+    """Lo que se puede encargar, en orden. El ÚNICO sitio que lo ordena: lo
+    usan el panel, las herramientas y el script. Por `_puesto` y, dentro de
+    cada grupo, prioridad de la línea (a igualdad, su slug) y orden del
+    fichero. Un hito ordena, no bloquea."""
+    otras = Lineas(lineas, hitos)
+    salida = [(l, t) for l in sorted(otras.values(), key=lambda x: (x.prioridad, x.slug)) if l.estado != "cerrada"
+              for t in l.todas() if en_cola(t, l, otras, fecha)]
+    return sorted(salida, key=lambda x: _puesto(x[1], x[0], hitos))
+
+
+def solapes(t: Tarea, linea: Linea, otras: Optional[Dict[str, Linea]] = None) -> List[Dict[str, object]]:
     """Las tareas en curso del proyecto que tocan lo mismo que `t`:
     `{tarea: línea#n, titulo, zona: [rutas en común]}`."""
     if not t.zona:
@@ -1849,10 +2376,10 @@ def solapes(t: Tarea, linea: Linea, otras: Optional[Lineas] = None) -> List[Dict
     return salida
 
 
-def limpiar_esperas(linea: Linea, otras: Optional[Lineas] = None,
+def limpiar_esperas(linea: Linea, otras: Optional[Dict[str, Linea]] = None,
                     fecha: Optional[str] = None) -> List[Tuple[int, List[str]]]:
-    """Quita de `espera:` lo ya cumplido (entradas cerradas, fechas pasadas);
-    los hitos en texto se quedan. Devuelve (n, lo quitado)."""
+    """Quita de `espera:` lo ya cumplido (entradas y hitos cerrados, fechas pasadas);
+    los textos libres se quedan. Devuelve (n, lo quitado)."""
     cambios: List[Tuple[int, List[str]]] = []
     for t in linea.todas():
         if not t.espera or t.cerrada():
@@ -1897,7 +2424,7 @@ def _tarea_dict(t: Tarea) -> Dict[str, object]:
     return d
 
 
-def prueba_ya_validada(t: Tarea, linea: Linea, otras: Optional[Lineas] = None) -> bool:
+def prueba_ya_validada(t: Tarea, linea: Linea, otras: Optional[Dict[str, Linea]] = None) -> bool:
     """Una prueba cuyas tareas (`prueba:`) están todas hechas y validadas (por
     otra prueba o a mano): ya no hay nada que probar (agentes#177). Una de
     otra línea que no está a la vista cuenta como sin validar."""
@@ -1914,7 +2441,7 @@ def prueba_ya_validada(t: Tarea, linea: Linea, otras: Optional[Lineas] = None) -
     return True
 
 
-def te_toca(t: Tarea, linea: Linea, otras: Optional[Lineas] = None, fecha: Optional[str] = None) -> bool:
+def te_toca(t: Tarea, linea: Linea, otras: Optional[Dict[str, Linea]] = None, fecha: Optional[str] = None) -> bool:
     """Una pregunta, prueba o acción abierta que no espera a nada (ni es una
     prueba de lo ya validado)."""
     return (t.del_usuario() and not t.cerrada() and t.estado != "borrador"
@@ -1927,7 +2454,7 @@ def te_toca(t: Tarea, linea: Linea, otras: Optional[Lineas] = None, fecha: Optio
 PIDE = ("decision", "pregunta", "prueba", "accion", "revisar", "propuesta")
 
 
-def pide_al_usuario(t: Tarea, linea: Linea, otras: Optional[Lineas] = None,
+def pide_al_usuario(t: Tarea, linea: Linea, otras: Optional[Dict[str, Linea]] = None,
                     fecha: Optional[str] = None) -> Optional[str]:
     """Qué le pide al usuario esta entrada ahora, o None. Es el criterio
     único de «Te toca» (el global, el lateral, el tablero y el ⚑ de cada
@@ -1960,11 +2487,14 @@ def pide_al_usuario(t: Tarea, linea: Linea, otras: Optional[Lineas] = None,
     return None
 
 
-def resumen(linea: Linea, otras: Optional[Lineas] = None) -> Dict[str, object]:
+def resumen(linea: Linea, otras: Optional[Dict[str, Linea]] = None,
+            maquinas: Iterable[str] = ()) -> Dict[str, object]:
     """Lo que pintan el panel y `lista`: lo declarado más lo derivado. Con
     `otras` (las demás líneas del proyecto) se sabe si lo que espera a otra
-    línea ya está; sin ellas, sigue esperando."""
+    línea ya está; sin ellas, sigue esperando. `maquinas`: las que tienen
+    nombre, para saber dónde se hace lo del usuario (`lugar_de`)."""
     todas = linea.todas()
+    maquinas = list(maquinas)
     cuenta = {e: 0 for e in ESTADOS}
     for t in todas:
         cuenta[t.estado] += 1
@@ -1972,8 +2502,10 @@ def resumen(linea: Linea, otras: Optional[Lineas] = None) -> Dict[str, object]:
     fecha = hoy()
     pendientes = {t.n: esperas_pendientes(t, linea, otras, fecha) for t in todas if t.espera and not t.cerrada()}
 
-    def tarea(t: Tarea) -> Dict[str, object]:
+    def tarea(t: Tarea, heredado: Optional[str] = None) -> Dict[str, object]:
         d = _tarea_dict(t)
+        if heredado and not t.hito:
+            d["hito_heredado"] = heredado
         if t.n in pendientes:
             d["esperando"] = [e.texto for e in pendientes[t.n]]
             d["desbloqueada"] = not pendientes[t.n]
@@ -1987,6 +2519,13 @@ def resumen(linea: Linea, otras: Optional[Lineas] = None) -> Dict[str, object]:
                 d["solapa"] = choca
         if t.del_usuario():
             d["te_toca"] = te_toca(t, linea, otras, fecha)
+            if t.tipo != "pregunta":
+                d["lugar"], tambien = lugar_de(t.donde, maquinas)
+                if tambien:
+                    d["tambien_en"] = tambien
+            ya = contestada(t, fecha)
+            if ya:
+                d["contestada"] = ya
         pide = pide_al_usuario(t, linea, otras, fecha)
         if pide:
             d["pide"] = pide
@@ -1995,8 +2534,8 @@ def resumen(linea: Linea, otras: Optional[Lineas] = None) -> Dict[str, object]:
     def plan(p: Plan) -> Dict[str, object]:
         h, tot = p.progreso()
         d: Dict[str, object] = {"n": p.n, "titulo": p.titulo, "estado": p.estado_efectivo(),
-                                "hechas": h, "total": tot, "tareas": [tarea(t) for t in p.tareas]}
-        for clave in ("porque", "ref", "nota"):
+                                "hechas": h, "total": tot, "tareas": [tarea(t, p.hito) for t in p.tareas]}
+        for clave in ("porque", "hito", "ref", "nota"):
             if getattr(p, clave):
                 d[clave] = getattr(p, clave)
         d["actualizada"] = _mas_reciente(p.tareas)
@@ -2312,7 +2851,7 @@ def _desde_la_linea(texto: str, desde: int, hasta: Optional[int]) -> Optional[Tu
 
 
 def mostrar(linea: Linea, consulta: str, leer_: Leer, listar: Listar,
-            carpeta: Optional[str] = None, otras: Optional[Lineas] = None) -> Dict[str, object]:
+            carpeta: Optional[str] = None, otras: Optional[Dict[str, Linea]] = None) -> Dict[str, object]:
     """Una tarea o un plan con su detalle: su fichero de detalle (si no
     existe, dónde crearlo) y lo que dice su `ref:`. `carpeta`: la de su
     detalle, si no es la de siempre (una línea archivada)."""
@@ -2326,6 +2865,8 @@ def mostrar(linea: Linea, consulta: str, leer_: Leer, listar: Listar,
         salida["detalle"] = {"ruta": ruta, "texto": texto, **({"recortado": True} if recortado else {})}
     else:
         salida["detalle"] = {"ruta": f"{carpeta}/{nombre_de_detalle(x.n or 0, x.titulo)}", "existe": False}
+    if isinstance(x, Tarea) and not x.hito and hito_de(x, linea):
+        salida["hito_heredado"] = hito_de(x, linea)
     ref = resolver_ref(x.ref, leer_, listar)
     if ref is not None:
         salida["referencia"] = ref
@@ -2339,7 +2880,7 @@ def mostrar(linea: Linea, consulta: str, leer_: Leer, listar: Listar,
     return salida
 
 
-def avisos_de_ficha(linea: Linea, leer_: Leer, listar: Listar, otras: Optional[Lineas] = None) -> List[str]:
+def avisos_de_ficha(linea: Linea, leer_: Leer, listar: Listar, otras: Optional[Dict[str, Linea]] = None) -> List[str]:
     """Las `lista` (escritas a mano, o cuyo detalle se borró) sin la ficha
     completa. Es un aviso: no impide escribir la línea."""
     salida = []
@@ -2409,7 +2950,7 @@ class Carpeta:
         salida: List[Tuple[str, str]] = []
         if os.path.isdir(self.ruta):
             for f in sorted(os.listdir(self.ruta)):
-                if f.endswith(".md") and f != "README.md":
+                if es_linea(f):
                     salida.append((f[:-3], os.path.join(self.ruta, f)))
         archivo = os.path.join(self.ruta, ARCHIVO)
         if con_archivo and os.path.isdir(archivo):
@@ -2444,8 +2985,23 @@ class Carpeta:
         raise ErrorDeTareas(f"«{consulta}» puede ser {', '.join(l.slug for _, l in candidatas)}; "
                             "usa el slug")
 
+    def hitos(self) -> Hitos:
+        ruta = os.path.join(self.ruta, HITOS + ".md")
+        if not os.path.exists(ruta):
+            return leer_hitos(None)
+        with open(ruta, encoding="utf-8") as fh:
+            return leer_hitos(fh.read())
+
+    def guardar_hitos(self, hitos: Hitos) -> None:
+        self._guardar(os.path.join(self.ruta, HITOS + ".md"), escribir_hitos(hitos))
+
+    def vivas(self) -> Lineas:
+        return Lineas((l for _, l in self.lineas()), self.hitos())
+
     def guardar(self, ruta: str, linea: Linea) -> None:
-        texto = escribir(linea)
+        self._guardar(ruta, escribir(linea))
+
+    def _guardar(self, ruta: str, texto: str) -> None:
         os.makedirs(os.path.dirname(ruta), exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(ruta), prefix=".tareas-")
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -2463,7 +3019,7 @@ README = """\
 # Tareas por líneas de trabajo
 
 Un fichero por línea de trabajo. Esta página es la única referencia de uso
-(el porqué, en los ADR-0014, 0016 y 0022 de Fulcrum). Se edita con las
+(el porqué, en los ADR-0014, 0016, 0022 y 0025 de Fulcrum). Se edita con las
 herramientas `todo_*` dentro de Fulcrum o con `python3 .fulcrum/bin/tareas`
 (abajo, `tareas`); a mano también vale, y luego `tareas comprueba`.
 
@@ -2483,7 +3039,9 @@ herramientas `todo_*` dentro de Fulcrum o con `python3 .fulcrum/bin/tareas`
    complejidad media o alta, también su detalle: qué cambia, qué queda fuera y
    lo decidido. Lo comprueba el script y dice todo lo que falta.
 2. **La cola no se escribe, se calcula** (`tareas cola`): las `lista` que no
-   esperan a nada, por prioridad de la línea y orden del fichero. Si su `zona:`
+   esperan a nada. Primero las urgentes, después las de los hitos abiertos, en
+   su orden, y luego el resto; dentro de cada grupo, por prioridad de la línea y
+   orden del fichero. Si su `zona:`
    coincide con la de otra en curso, avisa: no van a la vez salvo que el
    usuario lo diga.
 3. **El estado dice cómo está la tarea, no cuándo se lanza.** Aprobar un
@@ -2510,13 +3068,17 @@ herramientas `todo_*` dentro de Fulcrum o con `python3 .fulcrum/bin/tareas`
     consecuencia hasta 200); sin ellas, un dato.
   - `tipo: prueba`: `prueba: #4, #5` (lo que valida) y los pasos en `nota:`. Si
     funciona, quedan `validada`; si falla, `en_curso` por revisar con lo que pasó.
+    Sólo lo que un test o una captura no puedan comprobar, y sin dejar abierta
+    la tarea: se cierra hecha y la prueba la valida después. `donde:` empieza por
+    el sitio («Móvil: …», «Ordenador: …», «Taller: …» o una máquina).
   - `tipo: accion`: lo que sólo puede hacer él, con `donde:` o qué hacer en `nota:`.
 - El título dice qué cambia para el usuario, en su idioma, sin nombres de
   función ni códigos (eso va en `ref:`). Si es una pregunta («¿…?»,
   «Decidir…»), es `tipo: pregunta`. Toda entrada nueva lleva `porque:`.
 - Lo que propones tú, `borrador`; lo que pide el usuario, `pendiente` o `en_curso`.
-- `espera:` otra entrada (`#12`, `seguridad#3`), una fecha (`2027-01-15`) o un
-  hito en texto, separados por «, ». Se cumple sola (el hito lo quita alguien).
+- `espera:` otra entrada (`#12`, `seguridad#3`), una fecha (`2027-01-15`), un
+  hito (`H2`, hasta que se cierra) o un texto libre («cuando llegue la placa»),
+  separados por «, ». Se cumple sola, menos el texto: ése lo quita alguien.
   Se puede estar `lista` y esperar, salvo a una pregunta sin contestar: su
   respuesta puede cambiar la ficha.
 - El detalle va en `docs/tareas/<línea>/<n>-<slug>.md` (`detalle --crea`). Lo que
@@ -2525,6 +3087,38 @@ herramientas `todo_*` dentro de Fulcrum o con `python3 .fulcrum/bin/tareas`
 - `ref:` apunta a la sección de otro documento, no al fichero entero:
   `docs/x.md#Título`, `docs/informe.md#S-13` (fila de tabla), `G-112` o `ADR-0013`.
 - Los números `#n` y `actualizada:` los pone el script.
+
+## Hitos
+
+Un hito es un resultado que el usuario reconoce, no un tema ni una versión: junta
+tareas de varias líneas y dice qué va antes. Viven en `hitos.md`, que no es una
+línea; sin ese fichero no hay hitos y todo va igual.
+
+```markdown
+---
+siguiente: 3
+---
+
+## H2 Cualquiera instala Fulcrum sin ayuda
+- consigue: Un makerspace lo deja funcionando en una tarde
+- fecha: 2027-02-01
+- estado: abierto
+
+## H1 Los agentes no pisan producción
+- consigue: Ningún encargo escribe en producción sin que alguien lo apruebe
+- estado: cerrado
+```
+
+- **Su orden en el fichero es su orden de trabajo.** Ordena, no bloquea: si el
+  primero no tiene nada listo, se sigue con el siguiente.
+- `Hn` lo pone el script y no cambia al renombrar ni al reordenar. `fecha:` es
+  opcional; `estado:` es `abierto` o `cerrado`.
+- `hito: H2` en una tarea (con dos espacios, como el resto) o en un plan (bajo
+  su título). Uno como mucho; las tareas de un plan heredan el suyo salvo que
+  lleven otro. Una entrada sin hito es normal.
+- `urgente: sí`, sólo en una tarea del agente: va antes que los hitos.
+- El progreso se calcula de sus tareas; las descartadas no cuentan.
+- Cerrar un hito y marcar algo urgente lo decide el usuario; el agente lo propone.
 
 ```bash
 tareas lista | cola | ver <línea> | detalle <línea> N [--crea] | busca "texto"
@@ -2540,8 +3134,14 @@ tareas marca <línea> N --espera "#12"         # "" la quita
 tareas marca <línea> N --revisar "qué pasó"   # se queda a medias
 tareas devuelve <línea> N "motivo"
 tareas hecha <línea> N --commit HEAD
-tareas contesta <línea> N "respuesta" | --funciona | --falla "qué falló"   # lo hace el usuario
+tareas contesta <línea> N "respuesta" | --funciona | --falla "qué falló" | --no-importa   # lo hace el usuario
 tareas aplaza <línea> N --espera "2027-01-15"
+tareas hitos [H2]               # en su orden, con su progreso; con uno, sus tareas
+tareas hito nuevo --titulo "…" --consigue "…" [--fecha 2027-02-01] [--antes-de H1]
+tareas hito H2 --antes-de H1 | --al-final | --titulo "…" | --fecha "…"
+tareas hito H2 --cierra         # lo decide el usuario
+tareas marca <línea> N --hito H2              # también un plan; "" lo quita
+tareas marca <línea> N --urgente sí           # lo decide el usuario
 tareas convierte <línea> N      # una tarea suelta pasa a ser un plan
 tareas comprueba [--arregla]    # --arregla quita las esperas cumplidas
 tareas migra                    # del formato anterior (a_revisar, bloqueada)
@@ -2570,6 +3170,11 @@ def _version_del_proyecto(raiz: str) -> Optional[str]:
     return None
 
 
+def marcas_de_orden(t: Tarea, linea: Linea) -> str:
+    """Lo que la adelanta en la cola: «urgente · H2»."""
+    return " · ".join(x for x in ("urgente" if t.urgente else None, hito_de(t, linea)) if x)
+
+
 _SIMBOLO = {"borrador": "✎", "pendiente": "·", "lista": "▷", "en_curso": "◐", "a_revisar": "⚑", "bloqueada": "⛔",
             "hecha": "✓", "descartada": "✗"}
 #: Delante de lo que es del usuario (ADR-0016).
@@ -2581,7 +3186,22 @@ def _barra(hechas: int, total: int, ancho: int = 10) -> str:
     return "▰" * llenas + "▱" * (ancho - llenas)
 
 
-def _imprimir_linea(l: Linea, otras: Optional[Lineas] = None) -> None:
+def _texto_de_hito(h: Dict[str, object], con_tareas: bool = False) -> str:
+    """Uno de `resumen_de_hitos`."""
+    hechas, total = h["hechas"], h["total"]
+    datos = [str(h["estado"]), *([str(h["fecha"])] if h["fecha"] else []), f"{h['abiertas']} abiertas",
+             *(["se puede cerrar"] if h["por_cerrar"] else [])]
+    filas = [f"{h['orden']}. {h['id']} {h['titulo']}  {_barra(hechas, total)} {hechas}/{total}  "  # type: ignore[arg-type]
+             f"[{' · '.join(datos)}]"]
+    if h["consigue"]:
+        filas.append(f"    {h['consigue']}")
+    if con_tareas:
+        filas += [f"    {_SIMBOLO[t['estado']]} {t['linea']}#{t['n']} {t['titulo']}"
+                  for t in h["tareas"]]  # type: ignore[attr-defined]
+    return "\n".join(filas)
+
+
+def _imprimir_linea(l: Linea, otras: Optional[Dict[str, Linea]] = None) -> None:
     hechas, total = _progreso(l.todas())
     print(f"{l.slug}  [{l.prioridad} · {l.estado}]  {_barra(hechas, total)} {hechas}/{total}  {l.nombre}")
     fecha = hoy()
@@ -2597,6 +3217,8 @@ def _imprimir_linea(l: Linea, otras: Optional[Lineas] = None) -> None:
             extra += f"  ↩ devuelta {t.devuelta}"
         if t.revisar:
             extra += f"  ⚠ por revisar {t.revisar}"
+        marcas = marcas_de_orden(t, l)
+        extra += f"  [{marcas}]" if marcas else ""
         tipo = f"{_DEL_USUARIO[t.tipo]} " if t.tipo in _DEL_USUARIO else ""
         print(f"{sangria}{_SIMBOLO[t.estado]} {tipo}#{t.n} {t.titulo}{extra}")
 
@@ -2698,9 +3320,12 @@ def _args_de_tipo(s: argparse.ArgumentParser) -> None:
                                     "pasos, en --nota")
     s.add_argument("--donde", help="en una prueba o acción: dónde o con qué hay que estar (una acción sin "
                                    "--donde dice en --nota qué hacer)")
-    s.add_argument("--espera", help="a qué espera: #12, otra-linea#3, AAAA-MM-DD o un hito; \"\" la quita")
+    s.add_argument("--espera", help="a qué espera: #12, otra-linea#3, AAAA-MM-DD, un hito (H2) o un "
+                                     "texto; \"\" la quita")
     s.add_argument("--comprobar", help="cómo se sabe que está hecha (para ser lista)")
     s.add_argument("--zona", help="carpetas o ficheros que toca, separados por comas (para ser lista)")
+    s.add_argument("--hito", help="H2; sin él, el de su plan; \"\" lo quita")
+    s.add_argument("--urgente", help="sí | no: va antes que los hitos (lo decide el usuario)")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -2745,6 +3370,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     s.add_argument("--tarea", action="append", dest="tareas",
                    help="una tarea del plan, «título | porque» (repetible)")
     s.add_argument("--estado-de-las-tareas", default="pendiente")
+    s.add_argument("--hito", help="el de sus tareas que no lleven otro (H2)")
     s = sub.add_parser("marca", help="cambia una tarea, o el título/ref/nota de un plan; descarta los dos")
     s.add_argument("linea")
     s.add_argument("tarea", help="número (#6) o trozo del título")
@@ -2765,6 +3391,19 @@ def main(argv: Optional[List[str]] = None) -> int:
     s.add_argument("--commit", action="append", dest="commits", help="ref o sha (repetible)")
     s.add_argument("--version", help="por defecto, la del fichero `version` del repo")
     s.add_argument("--nota")
+    s = sub.add_parser("hitos", help="los hitos en su orden, con su progreso (o uno, con sus tareas)")
+    s.add_argument("hito", nargs="?", help="H2")
+    s = sub.add_parser("hito", help="crea un hito, o cambia, mueve, cierra o reabre uno")
+    s.add_argument("hito", help="H2, o «nuevo»")
+    s.add_argument("--titulo")
+    s.add_argument("--consigue", help="qué se tiene al cerrarlo, en una línea (obligatorio en uno nuevo)")
+    s.add_argument("--fecha", help="AAAA-MM-DD; \"\" la quita")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--antes-de", metavar="H1", help="lo pone delante de ése")
+    g.add_argument("--al-final", action="store_const", const="", dest="antes_de")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--cierra", action="store_const", const="cerrado", dest="estado", help="lo decide el usuario")
+    g.add_argument("--reabre", action="store_const", const="abierto", dest="estado")
     sub.add_parser("cola", help="lo que se puede encargar, en orden (lista y sin esperas)")
     s = sub.add_parser("devuelve", help="de lista o en curso a pendiente, con el motivo")
     s.add_argument("linea")
@@ -2783,10 +3422,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     g = s.add_mutually_exclusive_group()
     g.add_argument("--funciona", action="store_true", help="una prueba que ha ido bien")
     g.add_argument("--falla", metavar="QUÉ_FALLÓ", help="una prueba que ha fallado, y qué falló")
+    g.add_argument("--no-importa", action="store_true", help="cierra la prueba sin validar lo que probaba")
     s = sub.add_parser("aplaza", help="deja una entrada esperando a algo (hasta cuándo o hasta qué)")
     s.add_argument("linea")
     s.add_argument("tarea")
-    s.add_argument("--espera", required=True, help="#12, otra-linea#3, AAAA-MM-DD o un hito")
+    s.add_argument("--espera", required=True, help="#12, otra-linea#3, AAAA-MM-DD, un hito (H2) o un texto")
     sub.add_parser("migra", help="pasa lo automático del formato anterior (ADR-0016 §8)")
     s = sub.add_parser("archiva", help="cierra una línea y la mueve a archivo/AAAA/ (con su detalle)")
     s.add_argument("linea")
@@ -2807,8 +3447,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     leer_, listar = leer_del_disco(os.path.dirname(os.path.dirname(os.path.abspath(carpeta.ruta))))
 
-    def vivas_() -> Lineas:
-        return {x.slug: x for _, x in carpeta.lineas()}
+    vivas_ = carpeta.vivas
 
     def salida(datos: object, texto: Optional[str] = None) -> None:
         if a.json:
@@ -2840,7 +3479,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             if not lineas:
                 print(f"No hay líneas en {carpeta.ruta}.")
             for _, l in lineas:
-                r = resumen(l, {x.slug: x for _, x in lineas})
+                r = resumen(l, Lineas((x for _, x in lineas), carpeta.hitos()))
                 c = r["cuenta"]
                 partes = [f"{c[e]} {e}" for e in ("lista", "en_curso", "a_revisar", "bloqueada", "borrador")  # type: ignore[index]
                           if c[e]]  # type: ignore[index]
@@ -2851,7 +3490,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                       + (f"  ⚠ {len(l.problemas)} problemas" if l.problemas else ""))
         elif a.orden == "ver":
             _, l = carpeta.encontrar(a.linea, con_archivo=True)
-            otras = {x.slug: x for _, x in carpeta.lineas()}
+            otras = vivas_()
             if a.json:
                 salida(resumen(l, otras))
             else:
@@ -2878,42 +3517,43 @@ def main(argv: Optional[List[str]] = None) -> int:
             t = anadir(l, a.titulo, plan=a.plan, estado=a.estado, nota=a.nota, por=a.por, ref=a.ref,
                        actualizada=a.actualizada, opciones=a.opciones, complejidad=a.complejidad,
                        tipo=a.tipo, porque=a.porque, prueba=a.prueba, donde=a.donde, espera=a.espera,
-                       comprobar=a.comprobar, zona=a.zona, otras=vivas_())
+                       comprobar=a.comprobar, zona=a.zona, hito=a.hito, urgente=a.urgente, otras=vivas_())
             carpeta.guardar(ruta, l)
             salida({"linea": l.slug, "n": t.n, "titulo": t.titulo}, f"{l.slug}#{t.n} {t.titulo}")
         elif a.orden == "plan":
             ruta, l = carpeta.encontrar(a.linea)
             pl = nuevo_plan(l, a.titulo, ref=a.ref, nota=a.nota, tareas=a.tareas, porque=a.porque,
-                            estado_de_las_tareas=a.estado_de_las_tareas)
+                            estado_de_las_tareas=a.estado_de_las_tareas, hito=a.hito, otras=vivas_())
             carpeta.guardar(ruta, l)
             salida({"linea": l.slug, "n": pl.n, "titulo": pl.titulo, "tareas": [t.n for t in pl.tareas]},
                    f"{l.slug}#{pl.n} plan «{pl.titulo}» ({len(pl.tareas)} tareas)")
         elif a.orden == "marca":
             if not any(v is not None for v in (a.estado, a.nota, a.por, a.titulo, a.ref, a.actualizada,
                                                a.opciones, a.complejidad, a.tipo, a.porque, a.prueba,
-                                               a.donde, a.espera, a.comprobar, a.zona, a.revisar)):
+                                               a.donde, a.espera, a.comprobar, a.zona, a.revisar, a.hito, a.urgente)):
                 raise ErrorDeTareas("¿qué cambio? --estado, --nota, --porque, --comprobar, --zona, --revisar, "
-                                    "--espera, --tipo, --opciones, "
+                                    "--espera, --hito, --urgente, --tipo, --opciones, "
                                     "--prueba, --donde, --complejidad, --por, --titulo, --ref o --actualizada")
             ruta, l = carpeta.encontrar(a.linea)
             x = algo(l, a.tarea)
             if isinstance(x, Plan):
                 if any(v is not None for v in (a.por, a.actualizada, a.complejidad, a.tipo,
                                                a.prueba, a.donde, a.espera, a.comprobar, a.zona,
-                                               a.revisar)):
-                    raise ErrorDeTareas("un plan sólo lleva título, `porque:`, `ref:` y `nota:`; lo demás "
+                                               a.revisar, a.urgente)):
+                    raise ErrorDeTareas("un plan sólo lleva título, `porque:`, `hito:`, `ref:` y `nota:`; lo demás "
                                         "va en sus tareas")
                 if a.estado is not None and _estado(a.estado) != "descartada":
                     raise ErrorDeTareas("el estado de un plan sale de sus tareas; sólo se descarta")
                 if a.estado is not None:
                     descartar_plan(l, str(x.n), a.nota or "")
                 else:
-                    editar_plan(l, str(x.n), titulo=a.titulo, ref=a.ref, nota=a.nota, porque=a.porque)
+                    editar_plan(l, str(x.n), titulo=a.titulo, ref=a.ref, nota=a.nota, porque=a.porque, hito=a.hito,
+                                otras=vivas_())
             else:
                 marcar(l, str(x.n), estado=a.estado, nota=a.nota, por=a.por, titulo=a.titulo, ref=a.ref,
                        actualizada=a.actualizada, opciones=a.opciones, complejidad=a.complejidad,
                        tipo=a.tipo, porque=a.porque, prueba=a.prueba, donde=a.donde, espera=a.espera,
-                       comprobar=a.comprobar, zona=a.zona, revisar=a.revisar,
+                       comprobar=a.comprobar, zona=a.zona, revisar=a.revisar, hito=a.hito, urgente=a.urgente,
                        detalle=detalle_de(l, x, leer_, listar), otras=vivas_())
             carpeta.guardar(ruta, l)
             estado = x.estado_efectivo() if isinstance(x, Plan) else x.estado
@@ -2932,13 +3572,37 @@ def main(argv: Optional[List[str]] = None) -> int:
             salida({"linea": l.slug, "n": t.n, "hecho": t.hecho}, f"{l.slug}#{t.n} hecha ({t.hecho})")
         elif a.orden == "cola":
             vivas = vivas_()
-            en_orden = cola(list(vivas.values()))
+            en_orden = cola(vivas.values(), hitos=vivas.hitos)
             datos = [{"linea": l.slug, **_tarea_dict(t), "solapa": solapes(t, l, vivas)} for l, t in en_orden]
             salida(datos, "\n".join(
-                f"{d['linea']}#{d['n']} [{l.prioridad} · {d['complejidad']}] {d['titulo']}"
+                f"{d['linea']}#{d['n']} [{' · '.join(x for x in (marcas_de_orden(t, l), l.prioridad, t.complejidad) if x)}] "
+                f"{d['titulo']}"
                 + "".join(f"\n    ⚠ toca lo mismo que {x['tarea']}, en curso: {', '.join(x['zona'])}"  # type: ignore[index, arg-type]
                           for x in d["solapa"])  # type: ignore[attr-defined]
-                for (l, _), d in zip(en_orden, datos)) or "La cola está vacía.")
+                for (l, t), d in zip(en_orden, datos)) or "La cola está vacía.")
+        elif a.orden == "hitos":
+            vivas = vivas_()
+            if a.hito:
+                un_hito(vivas.hitos, a.hito)
+            datos = [h for h in resumen_de_hitos(vivas) if not a.hito or h["id"] == ref_de_hito(a.hito)]
+            salida(datos, "\n".join(_texto_de_hito(h, con_tareas=bool(a.hito)) for h in datos)
+                   or f"No hay hitos ({carpeta.ruta}/{HITOS}.md).")
+        elif a.orden == "hito":
+            hitos = carpeta.hitos()
+            if plano(a.hito) == "nuevo":
+                if a.estado:
+                    raise ErrorDeTareas("un hito nace abierto")
+                h = nuevo_hito(hitos, a.titulo or "", a.consigue, fecha=a.fecha, antes_de=a.antes_de)
+            elif all(v is None for v in (a.titulo, a.consigue, a.fecha, a.antes_de, a.estado)):
+                raise ErrorDeTareas("¿qué cambio? --titulo, --consigue, --fecha, --antes-de, --al-final, --cierra "
+                                    "o --reabre")
+            else:
+                h = cambiar_hito(hitos, a.hito, titulo=a.titulo, consigue=a.consigue, fecha=a.fecha,
+                                 estado=a.estado, antes_de=a.antes_de)
+            carpeta.guardar_hitos(hitos)
+            d = next(x for x in resumen_de_hitos(vivas_()) if x["id"] == h.id)
+            aviso = (f"\n  ⚠ quedan {d['abiertas']} abiertas" if a.estado == "cerrado" and d["abiertas"] else "")
+            salida(d, _texto_de_hito(d) + aviso)
         elif a.orden == "devuelve":
             ruta, l = carpeta.encontrar(a.linea)
             t = devolver(l, a.tarea, a.motivo)
@@ -2954,7 +3618,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                    f"{l.slug}#{x.n} → {'plan, ' if isinstance(x, Plan) else ''}{estado}")
         elif a.orden == "contesta":
             ruta, l = carpeta.encontrar(a.linea)
-            resultado = "funciona" if a.funciona else "falla" if a.falla is not None else None
+            resultado = ("funciona" if a.funciona else "falla" if a.falla is not None
+                         else "no_me_importa" if a.no_importa else None)
             t, efectos = contestar(l, a.tarea, a.falla if a.falla is not None else a.texto,
                                    resultado=resultado)
             # Lo que la prueba valida o reabre en otras líneas.
@@ -3017,7 +3682,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 salida(d)
             else:
                 print(f"{l.slug}#{d['n']} {d['titulo']}  [{d['estado']}]")
-                for clave in ("porque", "complejidad", "comprobar", "zona", "espera", "devuelta", "revisar", "nota"):
+                for clave in ("porque", "complejidad", "hito", "hito_heredado", "comprobar", "zona", "espera", "devuelta",
+                              "revisar", "nota"):
                     if d.get(clave):
                         print(f"  {clave}: {d[clave]}")
                 for falta in d.get("falta_para_lista") or []:  # type: ignore[union-attr]
@@ -3038,7 +3704,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         elif a.orden == "comprueba":
             mal = 0
             informe = []
-            vivas = {x.slug: x for _, x in carpeta.lineas()}
+            vivas = vivas_()
             for ruta, l in carpeta.lineas(con_archivo=True):
                 problemas = list(l.problemas)
                 archivada = os.path.sep + ARCHIVO + os.path.sep in ruta
@@ -3049,7 +3715,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 if archivada and l.estado != "cerrada":
                     problemas.append(Problema(0, "está en archivo/ y no está cerrada"))
                 avisos = refs_rotas(l, *leer_del_disco(raiz)) + avisos_de_formato(l) + avisos_de_contexto(l)
-                avisos += [] if archivada else avisos_de_ficha(l, leer_, listar, vivas)
+                avisos += [] if archivada else avisos_de_ficha(l, leer_, listar, vivas) + avisos_de_hitos(l, vivas.hitos)
                 cumplidas = limpiar_esperas(l, vivas) if a.arregla else []
                 if a.arregla and (cumplidas or any(x.arreglable for x in problemas)):
                     try:
@@ -3063,6 +3729,19 @@ def main(argv: Optional[List[str]] = None) -> int:
                 if problemas or avisos:
                     informe.append({"fichero": ruta, "problemas": [str(x) for x in problemas],
                                     "avisos": avisos})
+            hitos = vivas.hitos
+            problemas = list(hitos.problemas)
+            if a.arregla and any(x.arreglable for x in problemas):
+                try:
+                    carpeta.guardar_hitos(hitos)
+                    problemas = []
+                except ErrorDeTareas:
+                    pass
+            avisos = [f"{h.id} no dice qué se consigue (`consigue:`)" for h in hitos.lista if not h.consigue]
+            mal += len(problemas)
+            if problemas or avisos:
+                informe.append({"fichero": os.path.join(carpeta.ruta, HITOS + ".md"),
+                                "problemas": [str(x) for x in problemas], "avisos": avisos})
             if a.json:
                 salida(informe)
             else:
