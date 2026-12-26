@@ -4,7 +4,8 @@
 
 App Android (Kotlin, Jetpack Compose, Glance, WorkManager, MapLibre) que muestra qué
 hackerspaces están abiertos según [SpaceAPI](https://spaceapi.io/): favoritos, directorio,
-mapa, avisos y tres widgets. Se está rehaciendo por fases; arquitectura, datos, pantallas y mapa
+mapa, avisos y tres widgets. Se ha rehecho por fases y lo rehecho está en `master`, sin publicar:
+la última versión etiquetada, `v1.2.0`, es anterior. Arquitectura, datos, pantallas y mapa
 están descritos en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md). Decisiones: `docs/DECISIONS/`.
 
 ### Compilar y probar
@@ -118,7 +119,7 @@ proyecto.
 
 - Trabaja en un worktree propio creado desde la rama principal, siempre en
   `.worktrees/<nombre>` dentro del proyecto
-  (`git worktree add .worktrees/<nombre> -b <nombre> main`), no en la
+  (`git worktree add .worktrees/<nombre> -b <nombre> master`), no en la
   carpeta del proyecto ni fuera de ella: ahí Fulcrum lo ve y avisa de lo que
   queda sin integrar. Si el encargo lleva tarea, llámalo como ella
   (`agentes-180`). Si el encargo ya te deja en uno, sigue en él.
