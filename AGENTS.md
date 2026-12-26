@@ -4,8 +4,8 @@
 
 App Android (Kotlin, Jetpack Compose, Glance, WorkManager, MapLibre) que muestra qué
 hackerspaces están abiertos según [SpaceAPI](https://spaceapi.io/): favoritos, directorio,
-mapa, avisos y tres widgets. Se ha rehecho por fases y lo rehecho está en `master`, sin publicar:
-la última versión etiquetada, `v1.2.0`, es anterior. Arquitectura, datos, pantallas y mapa
+mapa, avisos y tres widgets. Se rehízo por fases y se publicó como `v2.0.0`: subir una etiqueta
+`v*` hace que GitHub compile y cree la release. Arquitectura, datos, pantallas y mapa
 están descritos en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md). Decisiones: `docs/DECISIONS/`.
 
 ### Compilar y probar
