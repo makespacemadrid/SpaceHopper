@@ -14,4 +14,12 @@ vigentes. Léelo al empezar una tarea; abre una entrada sólo si te hace falta.
   marca obsoleta una entrada en cuanto veas que ya no es cierta. No edites
   este índice a mano.
 
-_Aún no hay entradas._
+## Datos de SpaceAPI y fablabs.io (`datos`)
+
+- datos#1 [aprendizaje] El lastSeen del agregado no dice que el espacio haya contestado
+- datos#2 [referencia] Qué fuentes de datos se miraron y con qué condiciones
+
+## Probar en emulador (`emulador`)
+
+- emulador#1 [problema] El mapa sale sin marcadores ni etiquetas en el emulador
+- emulador#2 [receta] Probar el refresco de widgets sin esperar en el emulador
