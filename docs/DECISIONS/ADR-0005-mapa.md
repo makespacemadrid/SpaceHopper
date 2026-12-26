@@ -27,12 +27,12 @@ condiciones.
 
 - La URL de los estilos está solo en `ui/map/MapStyles.kt`: cambiar de proveedor es cambiarla (los
   grupos usan la fuente `Noto Sans Bold`, que el nuevo estilo tendría que servir).
-- Una fuente GeoJSON con agrupación; los datos se sustituyen sin recrear capas. Cada grupo muestra
+- Fuentes GeoJSON (abajo, «Agrupación»); los datos se sustituyen sin recrear capas. Cada grupo mixto muestra
   «abiertos/total» de los que publican estado y un anillo; sin ningún dato actual, «?/total» en gris
   discontinuo. Si agrupa además sitios sin estado (fablabs), una segunda línea «+N» en su color;
   si solo agrupa de esos, cuántos hay.
 - Marcadores dibujados con la misma función que las listas (forma, símbolo y color).
-- Solo se agrupa visto de lejos (abajo). Un toque abre el marcador más cercano; si otros lo tapan
+- Solo se agrupa visto de lejos. Un toque abre el marcador más cercano; si otros lo tapan
   (a menos de 16 dp), salen como lista. Un grupo cuyos sitios están a menos de 50 m también; los
   demás acercan hasta donde se separan.
 - Si el estilo no carga (error o 15 s), se dice y se ofrece la lista; se reintenta al volver la red.
@@ -42,17 +42,43 @@ condiciones.
 
 ## Agrupación
 
-`CLUSTER_MAX_ZOOM = 5` y radio 36 (antes 14 y 48): se agrupa hasta el zoom 5 (continente, país
-entero) y desde el 6 (región, ciudad) cada sitio tiene su marcador. Probado en un Pixel 8 emulado
-con los datos del 2026-12-24 (258 espacios y 2531 fablabs):
+Revisada el 2026-12-26: con la anterior (todo junto hasta el zoom 5) había que acercar demasiado
+para ver los iconos. Pedido: con un país en pantalla (zoom 4,5-5), los espacios de SpaceAPI
+sueltos; Europa puede seguir agrupada.
 
-- Máximo 14, lo anterior: en Europa, España o Países Bajos casi todo eran grupos.
-- Máximo 6 y radio 40: Países Bajos y el Ruhr (zoom 6,8) seguían agrupados.
-- Máximo 5 y radio 36: allí salen sueltos; Europa (3,2) y España entera (4,8) siguen agrupadas, en
-  grupos más pequeños que antes.
+| Zoom | Espacios con estado | Fablabs (sin estado) |
+|---|---|---|
+| menos de 4 (continente) | juntos con los fablabs, «abiertos/total +N» | (en el mismo grupo) |
+| de 4 a 6 (país) | **sueltos**, algo más pequeños | en grupos propios |
+| desde 6 (región, ciudad) | sueltos | sueltos |
 
-El precio: en las zonas más densas, a zoom 6 o 7, los marcadores se pisan. Los abiertos van
-encima y acercar o tocar los separa.
+Tres fuentes GeoJSON: `all` (todo, agrupada; capas hasta el zoom 4), `listed` (solo fablabs,
+agrupada igual: zoom máximo 5, radio 36) y `spaces` (solo con estado, sin agrupar). Estas dos, desde
+el zoom 4. Europa (3,2) queda como estaba.
+
+Comparado el 2026-12-26 en el mismo Pixel 8 emulado, con España y Alemania a 4,8:
+
+- **Una fuente, zoom máximo 3** (radio 36): los espacios salen, pero también los 2531 fablabs, y
+  España queda cubierta de hexágonos que tapan lo demás.
+- **Una fuente, radio 18** (zoom máximo 5): Alemania sigue casi toda en grupos.
+- **Dos fuentes sin la de `all`** (descartada sin probar): en Europa habría dos juegos de grupos
+  pisándose. La tercera fuente la deja igual y el «+N» se conserva.
+
+Lo que cuelga de ello:
+
+- **Tamaño**: el marcador de un espacio crece del 55 % (zoom 4) al 100 % (zoom 7). La forma y el
+  símbolo de estado se siguen leyendo; a 4,8, Alemania está apretada pero cada marcador se
+  distingue y los abiertos van encima.
+- **Orden**: grupos de fablabs, fablabs sueltos y, encima, los espacios.
+- **Grupo de fablabs**: menor que un grupo mixto, solo la cifra, y dibujado 16 dp abajo y a la
+  derecha, porque suele caer sobre el espacio de la misma ciudad (MakeSpace Madrid y sus 14).
+- **Toques** (`Taps.kt`, `hit`, con tests): cada cosa se toca donde se ve, gana lo más cercano al
+  dedo y, a igualdad, el marcador, que va encima. Si un marcador tapa el centro de un grupo (a
+  16 dp o menos), sale una lista con ambos.
+- **«abiertos/total +N»**: solo hay grupos mixtos hasta el zoom 4.
+
+El precio: un país denso a zoom 4-5 es una nube de marcadores, y un grupo de fablabs no está
+exactamente sobre sus sitios (16 dp).
 
 ## Logos en los marcadores
 
@@ -118,8 +144,8 @@ Netz39…) que a 32 dp casi no se leen: ahí informan la forma, el borde y el te
   fablabs.io no se pide.
 - Se guardan reducidos al tamaño del marcador en `cacheDir/map_logos` (unos 1,7 MB todos) y se
   renuevan a los 30 días; si no se puede, vale la copia.
-- Cada logo es una imagen del estilo, y solo cambia el `iconImage` de la capa de puntos: ni el
-  estilo ni la fuente GeoJSON se recargan.
+- Cada logo es una imagen del estilo, y solo cambia el `iconImage` de las capas de espacios: ni el
+  estilo ni las fuentes GeoJSON se recargan.
 
 ## Medidas
 
@@ -135,6 +161,25 @@ cifras de un teléfono.
 
 Las diferencias quedan dentro de la variación entre pasadas. Se probó desactivar las transiciones
 de símbolos al añadir logos: no hacía falta (no parpadea) y empeoraba el movimiento.
+
+### Con los espacios sueltos desde el zoom 4 (2026-12-26)
+
+Mismo emulador, 16 arrastres iguales, APK de depuración antes y después alternados, mediana de 4
+pasadas.
+
+| Zona (zoom) | Fotogramas | p50 ms | p90 ms | CPU (ticks) | PSS (MB) |
+|---|---|---|---|---|---|
+| Europa (4,2) | 160 → 156 | 22 → 24 | 47 → 46 | 1491 → 1583 | 207 → 238 |
+| Alemania (4,8) | 159 → 168 | 24 → 23 | 51 → 51 | 1169 → 1316 | 205 → 226 |
+| Países Bajos (6,8) | 164 → 162 | 22 → 23 | 50 → 51 | 1456 → 1441 | 208 → 222 |
+| Madrid (10,5) | 176 → 176 | 24 → 24 | 51 → 53 | 1355 → 1293 | 196 → 202 |
+
+El movimiento no cambia. La memoria sube unos 20-30 MB donde ahora salen sueltos muchos más
+espacios (cada uno, una imagen del estilo), y la CPU en Alemania un 13 %.
+
+**Descargas**, con la caché vacía: 167 al recorrer Alemania, con 8 a la vez como mucho (4 de logos y
+4 de iconos, los límites de siempre). Con la caché llena, mover el mapa solo pide lo que no se había
+visto, y al reabrir la app solo se vuelven a pedir los 25 que habían fallado (no se guardan).
 
 ## Consecuencias
 

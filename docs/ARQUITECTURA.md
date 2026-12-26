@@ -176,9 +176,10 @@ Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al vo
 
 ## Mapa
 
-MapLibre Native y OpenFreeMap ([ADR-0005](DECISIONS/ADR-0005-mapa.md)). Solo agrupa hasta el zoom 5;
-desde ahí cada espacio sale con su logo y, en la esquina, el símbolo de su estado, o con su icono
-de estado propio. Qué se pide y
+MapLibre Native y OpenFreeMap ([ADR-0005](DECISIONS/ADR-0005-mapa.md)). Hasta el zoom 4 (un continente)
+todo se agrupa junto; desde el 4 (un país) cada espacio sale suelto, con su logo y, en la esquina, el
+símbolo de su estado, o con su icono de estado propio, y los fablabs siguen en grupos aparte hasta el
+zoom 6. Son tres fuentes GeoJSON (`mapData`); los toques se resuelven en `Taps.kt`. Qué se pide y
 con qué límites está en `ui/map/Logos.kt` (puro, con tests); `LogoStore` los descarga y guarda y
 `LogoMarkers` los pone en el mapa. En el emulador hay que
 arrancar con `-gpu swangle_indirect`: con `swiftshader_indirect` no se dibujan los símbolos
