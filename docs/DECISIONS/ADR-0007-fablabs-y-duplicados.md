@@ -1,6 +1,8 @@
 # ADR-0007: fablabs.io como segunda fuente y cuándo dos entradas son el mismo sitio
 
-Fecha: 2026-12-24. Estado: aceptada.
+**Status**: aceptado
+**Date**: 2026-12-24
+**Línea**: rehacer-spacehopper
 
 ## Contexto
 

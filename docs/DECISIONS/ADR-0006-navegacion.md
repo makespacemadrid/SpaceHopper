@@ -1,6 +1,10 @@
 # ADR-0006: «Mis espacios», «Explorar» y «Cerca de mí»; ajustes aparte
 
-Fecha: 2026-12-23, ampliada el 2026-12-24 con el tercer destino. Estado: aceptada.
+**Status**: aceptado
+**Date**: 2026-12-23
+**Línea**: rehacer-spacehopper
+
+Ampliada el 2026-12-24 con el tercer destino.
 
 ## Contexto
 

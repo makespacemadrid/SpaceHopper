@@ -51,7 +51,7 @@ El catálogo solo existe en memoria: `spaces.json` y los widgets no saben nada d
 sitio se identifica por su URL SpaceAPI o, si solo está en fablabs.io, por `fablabs:<id>`, que no
 es una dirección: `SpaceRepository.refresh` la rechaza, así que nunca se consulta. La regla de
 duplicados, la presentación sin estado y la elección de fuentes están en
-[ADR-0007](DECISIONS/0007-fablabs-y-duplicados.md).
+[ADR-0007](DECISIONS/ADR-0007-fablabs-y-duplicados.md).
 
 ## Cuándo se pide qué
 
@@ -68,7 +68,7 @@ duplicados, la presentación sin estado y la elección de fuentes están en
 | `onUpdate`, arranque, actualización, abrir la app | no | los de los widgets, si llevan más de 10 min sin intentarse |
 | Tocar el botón (o el icono) de un widget | no | los de ese widget |
 
-El motivo, en [ADR-0001](DECISIONS/0001-agregado-y-endpoints.md).
+El motivo, en [ADR-0001](DECISIONS/ADR-0001-agregado-y-endpoints.md).
 
 fablabs.io se pide solo con la app en pantalla: si han pasado 7 días desde la última comprobación
 (tras un fallo, 1 h; sin nada guardado, 1 min). Nunca desde widgets, alarma ni avisos. Con una
@@ -81,7 +81,7 @@ recuerda que ya se eligió; quien ya las había cambiado en Ajustes no lo ve. Ha
 fablabs.io no se pide (`Settings.fetchesLabs`) y SpaceAPI carga como siempre. Qué se enseña lo
 decide `startScreen` (puro): nada mientras se leen los ajustes (sigue la pantalla de arranque) y,
 si un widget o un aviso pide un espacio, su detalle antes que el selector. Ver
-[ADR-0007](DECISIONS/0007-fablabs-y-duplicados.md).
+[ADR-0007](DECISIONS/ADR-0007-fablabs-y-duplicados.md).
 
 ## Widgets y segundo plano
 
@@ -103,7 +103,7 @@ flowchart LR
 - Lo que dice un widget se calcula en `WidgetModel.kt` (puro, con tests). La forma distingue el
   estado sin depender del color: círculo con ✓, cuadrado con ✕, rombo con ?; hueca si el dato es
   dudoso (más de 30 min o último intento fallido).
-- Qué se programa y por qué: [ADR-0004](DECISIONS/0004-refresco-de-widgets.md).
+- Qué se programa y por qué: [ADR-0004](DECISIONS/ADR-0004-refresco-de-widgets.md).
 
 ## Fusión (`data/Merge.kt`)
 
@@ -136,7 +136,7 @@ también lo ya almacenado. La muestra real recortada está en
 
 ## Pantallas
 
-Tres destinos ([ADR-0006](DECISIONS/0006-navegacion.md)): **Mis espacios** (abiertos primero),
+Tres destinos ([ADR-0006](DECISIONS/ADR-0006-navegacion.md)): **Mis espacios** (abiertos primero),
 **Explorar** (lista y mapa de la misma selección: búsqueda, lugar, tipo, abiertos ahora y
 favoritos) y **Cerca de mí** (por distancia). El detalle se abre desde cualquiera de ellos y sigue
 el dato vivo. Capturas en `docs/capturas/`.
@@ -167,7 +167,7 @@ Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al vo
   cuántos. Sin ninguno con estado, se muestra cuántos hay.
 - **Icono propio**: si el espacio publica `state.icon` y el dato es actual, `SpaceStatusIcon` lo
   dibuja en lugar del símbolo, con borde del color del estado; en el mapa es el marcador (círculo
-  abierto, cuadrado cerrado). Reglas en [ADR-0005](DECISIONS/0005-mapa.md).
+  abierto, cuadrado cerrado). Reglas en [ADR-0005](DECISIONS/ADR-0005-mapa.md).
 - **Tipografía**: la del sistema, con titulares apretados; los datos (antigüedad, sensores) en
   monoespaciada (`labelSmall`).
 - **Forma y espacio**: rejilla de 4 dp (`Space4`); los paneles de un espacio tienen una esquina
@@ -176,7 +176,7 @@ Mientras la app está en pantalla se sincroniza cada 5 minutos, y también al vo
 
 ## Mapa
 
-MapLibre Native y OpenFreeMap ([ADR-0005](DECISIONS/0005-mapa.md)). Solo agrupa hasta el zoom 5;
+MapLibre Native y OpenFreeMap ([ADR-0005](DECISIONS/ADR-0005-mapa.md)). Solo agrupa hasta el zoom 5;
 desde ahí cada espacio sale con su logo y, en la esquina, el símbolo de su estado, o con su icono
 de estado propio. Qué se pide y
 con qué límites está en `ui/map/Logos.kt` (puro, con tests); `LogoStore` los descarga y guarda y

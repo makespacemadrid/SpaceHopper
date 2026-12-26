@@ -1,6 +1,8 @@
 # ADR-0004: Refrescar los widgets cuando se usa el móvil, sin trabajo periódico
 
-Fecha: 2026-12-23. Estado: aceptada.
+**Status**: aceptado
+**Date**: 2026-12-23
+**Línea**: rehacer-spacehopper
 
 ## Contexto
 

@@ -1,6 +1,8 @@
 # ADR-0002: La copia local es un fichero JSON, no Room
 
-Fecha: 2026-12-23. Estado: aceptada.
+**Status**: aceptado
+**Date**: 2026-12-23
+**Línea**: rehacer-spacehopper
 
 ## Contexto
 

@@ -1,6 +1,10 @@
 # ADR-0005: Mapa con MapLibre Native y teselas de OpenFreeMap
 
-Fecha: 2026-12-23; agrupación, logos e iconos de estado revisados el 2026-12-24. Estado: aceptada. Estudio previo: `docs/investigacion/widgets-y-mapa.md`, parte B.
+**Status**: aceptado
+**Date**: 2026-12-23
+**Línea**: rehacer-spacehopper
+
+Agrupación, logos e iconos de estado revisados el 2026-12-24. Estudio previo: `docs/investigacion/widgets-y-mapa.md`, parte B.
 
 ## Contexto
 

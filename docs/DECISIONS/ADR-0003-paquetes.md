@@ -1,6 +1,8 @@
 # ADR-0003: Paquetes `data` y `ui`; los puntos de entrada se quedan en la raíz
 
-Fecha: 2026-12-23. Estado: aceptada.
+**Status**: aceptado
+**Date**: 2026-12-23
+**Línea**: rehacer-spacehopper
 
 ## Contexto
 

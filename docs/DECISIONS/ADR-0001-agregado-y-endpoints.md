@@ -1,6 +1,8 @@
 # ADR-0001: Agregado para la lista, endpoint del espacio para lo que se mira
 
-Fecha: 2026-12-23. Estado: aceptada.
+**Status**: aceptado
+**Date**: 2026-12-23
+**Línea**: rehacer-spacehopper
 
 ## Contexto
 
