@@ -83,7 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val EMPTY_GEOJSON = spacesGeoJson(emptyList())
+private val NO_DATA = mapData(emptyList())
 
 /** osmdroid, the previous map library, left its tiles behind on upgraded phones. */
 private suspend fun forgetOldMapCache(context: Context) = withContext(Dispatchers.IO) {
@@ -118,8 +118,8 @@ fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) 
         )
     }
     // Thousands of points: not on the main thread
-    val geoJson by produceState<String?>(null, spaces) {
-        value = withContext(Dispatchers.Default) { spacesGeoJson(spaces) }
+    val data by produceState<MapData?>(null, spaces) {
+        value = withContext(Dispatchers.Default) { mapData(spaces) }
     }
     val saved = remember { CameraStore(context).load() }
     // Without a saved camera, wait for the favorites before choosing where to open
@@ -153,7 +153,7 @@ fun MapPane(viewModel: SpaceViewModel, spaces: List<Space>, noMatches: Boolean) 
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = Space4.s)) {
         SpaceMap(
-            geoJson = geoJson ?: EMPTY_GEOJSON,
+            data = data ?: NO_DATA,
             palette = palette,
             dark = dark,
             framing = framing,

@@ -28,6 +28,34 @@ fun <T> underFinger(markers: List<OnScreen<T>>, x: Float, y: Float): List<T> {
     return near.filter { hypot(it.x - nearest.x, it.y - nearest.y) <= SAME_SPOT }.map { it.item }
 }
 
+sealed interface Hit<out M, out C> {
+    data object Nothing : Hit<kotlin.Nothing, kotlin.Nothing>
+    /** The nearest marker and those on top of it. */
+    data class Markers<M>(val markers: List<M>) : Hit<M, kotlin.Nothing>
+    data class Group<C>(val cluster: C) : Hit<kotlin.Nothing, C>
+    /** A marker hides the middle of a group: both are offered. */
+    data class Both<M, C>(val markers: List<M>, val cluster: C) : Hit<M, C>
+}
+
+/**
+ * Markers and groups may overlap: each is tapped where it can be seen, the nearer of the two to
+ * the finger, the marker (drawn on top) when as near. Positions are those drawn.
+ */
+fun <M, C> hit(markers: List<OnScreen<M>>, clusters: List<OnScreen<C>>, x: Float, y: Float): Hit<M, C> {
+    fun toFinger(at: OnScreen<*>) = hypot(at.x - x, at.y - y)
+    val under = underFinger(markers, x, y)
+    val marker = markers.minByOrNull(::toFinger)?.takeIf { under.isNotEmpty() }
+    val cluster = clusters.minByOrNull(::toFinger)?.takeIf { toFinger(it) <= TAP_REACH }
+    return when {
+        marker == null && cluster == null -> Hit.Nothing
+        cluster == null -> Hit.Markers(under)
+        marker == null -> Hit.Group(cluster.item)
+        hypot(marker.x - cluster.x, marker.y - cluster.y) <= SAME_SPOT -> Hit.Both(under, cluster.item)
+        toFinger(cluster) < toFinger(marker) -> Hit.Group(cluster.item)
+        else -> Hit.Markers(under)
+    }
+}
+
 sealed interface ClusterTap {
     /** Zoom in to where the group first splits. */
     data class Expand(val zoom: Double) : ClusterTap

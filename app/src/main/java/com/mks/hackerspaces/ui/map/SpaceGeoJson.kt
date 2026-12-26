@@ -39,9 +39,29 @@ private fun rank(state: MarkerState) = when (state) {
 
 fun markerImage(state: MarkerState) = "marker-" + state.name.lowercase(Locale.ROOT)
 
+/**
+ * What each source of the map holds: [all] while seen from very far; closer, the [spaces] that
+ * publish a status and the [listed] places (fablabs), grouped apart.
+ */
+data class MapData(val all: String, val spaces: String, val listed: String)
+
+fun mapData(spaces: Iterable<Space>): MapData {
+    val (publishing, listed) = spaces.partition { it.publishesStatus }
+    val own = features(publishing)
+    val others = features(listed)
+    return MapData(collection(own + others), collection(own), collection(others))
+}
+
+private fun collection(features: List<JsonObject>) = JsonObject().apply {
+    addProperty("type", "FeatureCollection")
+    add("features", JsonArray().apply { features.forEach(::add) })
+}.toString()
+
 /** The spaces that have a position, as a GeoJSON FeatureCollection. */
-fun spacesGeoJson(spaces: Iterable<Space>): String {
-    val features = JsonArray()
+fun spacesGeoJson(spaces: Iterable<Space>): String = collection(features(spaces))
+
+private fun features(spaces: Iterable<Space>): List<JsonObject> {
+    val features = ArrayList<JsonObject>()
     spaces.forEach { space ->
         val position = space.coordinates ?: return@forEach
         val state = space.markerState
@@ -73,8 +93,5 @@ fun spacesGeoJson(spaces: Iterable<Space>): String {
             })
         })
     }
-    return JsonObject().apply {
-        addProperty("type", "FeatureCollection")
-        add("features", features)
-    }.toString()
+    return features
 }

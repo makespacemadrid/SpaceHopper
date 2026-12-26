@@ -22,8 +22,8 @@ import org.maplibre.android.style.layers.SymbolLayer
 private const val BATCH_MS = 150L
 
 /**
- * Puts logos on the markers in view. Each one adds an image to the style and only the points layer
- * is told about it: neither the style nor the data are loaded again.
+ * Puts logos on the markers in view. Each one adds an image to the style and only the space layers
+ * are told about it: neither the style nor the data are loaded again.
  */
 internal class LogoMarkers(
     private val scope: CoroutineScope,
@@ -78,7 +78,7 @@ internal class LogoMarkers(
         val missing = ArrayList<String>()
         val missingIcons = ArrayList<String>()
         var changed = false
-        for (feature in map.queryRenderedFeatures(area, POINTS_LAYER)) {
+        for (feature in map.queryRenderedFeatures(area, *SPACE_LAYERS)) {
             // Its own icon of the state takes the marker; while it loads, the plain one stays
             val iconUrl = feature.getStringProperty(MapProps.ICON)
             if (iconUrl != null) {
@@ -113,7 +113,7 @@ internal class LogoMarkers(
         if (changed) {
             var images = byName(MapProps.LOGO_IMAGE, added, get(MapProps.MARKER))
             images = byName(MapProps.ICON_IMAGE, addedIcons, images)
-            style.getLayerAs<SymbolLayer>(POINTS_LAYER)?.setProperties(iconImage(images))
+            SPACE_LAYERS.forEach { style.getLayerAs<SymbolLayer>(it)?.setProperties(iconImage(images)) }
         }
         icons.want(this, missingIcons)
         start(queue.show(missing))

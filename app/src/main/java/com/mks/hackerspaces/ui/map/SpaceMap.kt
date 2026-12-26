@@ -52,6 +52,9 @@ import org.maplibre.android.style.expressions.Expression.division
 import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.has
+import org.maplibre.android.style.expressions.Expression.interpolate
+import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.zoom
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.not
 import org.maplibre.android.style.expressions.Expression.step
@@ -66,12 +69,15 @@ import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconOffset
+import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.PropertyFactory.symbolSortKey
 import org.maplibre.android.style.layers.PropertyFactory.textAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.textColor
 import org.maplibre.android.style.layers.PropertyFactory.textField
 import org.maplibre.android.style.layers.PropertyFactory.textFont
 import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.textOffset
 import org.maplibre.android.style.layers.PropertyFactory.textSize
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonOptions
@@ -80,21 +86,44 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
 import kotlin.math.hypot
 
+/* Sources: everything while seen from very far; closer, spaces and fablabs apart. */
+private const val ALL = "all"
 private const val SPACES = "spaces"
-private const val CLUSTERS_LAYER = "space-clusters"
-internal const val POINTS_LAYER = "space-points"
+private const val LISTED = "listed"
 private const val ME = "me"
+
+private const val CLUSTERS_LAYER = "clusters"
+private const val LISTED_CLUSTERS_LAYER = "listed-clusters"
+private const val FAR_POINTS_LAYER = "far-points"
+private const val LISTED_POINTS_LAYER = "listed-points"
+private const val SPACE_POINTS_LAYER = "space-points"
+/** The layers whose markers may show a logo or a state icon. */
+internal val SPACE_LAYERS = arrayOf(FAR_POINTS_LAYER, SPACE_POINTS_LAYER)
 
 /** A camera centred closer than this to the user is not remembered. */
 private const val PRIVATE_KM = 30.0
 
 /**
- * Spaces are grouped only when seen from far: from the zoom after this one (regions, cities) each
- * has its own marker, and what covers each other is shown as a list when tapped.
+ * From this zoom (a whole country on screen) every space with a status has its own marker; further
+ * out (a continent) they are grouped together with the fablabs.
+ */
+private const val SPACES_APART_ZOOM = 4f
+/**
+ * Fablabs, ten times as many, stay grouped longer: from the zoom after this one (regions, cities)
+ * each has its own marker too.
  */
 internal const val CLUSTER_MAX_ZOOM = 5
 /** Markers closer than this, in dp, are one group while grouping. */
 private const val CLUSTER_RADIUS = 36
+
+/** Space markers grow from this share of their size, when they come apart, to the whole of it. */
+private const val FAR_SCALE = 0.55f
+private const val FULL_SCALE_ZOOM = 7
+/** A group of fablabs says less than one with spaces: it is smaller, and drawn aside by this much
+ * (down and right) so that a space in the same city doesn't hide it. */
+private const val LISTED_SCALE = 0.75f
+private const val LISTED_SHIFT_DP = 16f
+private const val LISTED_TEXT_SP = 11f
 
 /** How long to wait for the style before saying the map can't be loaded. */
 private const val LOAD_TIMEOUT_MS = 15_000L
@@ -145,25 +174,35 @@ private fun MapLibreMap.frame(framing: Framing, padding: Int) {
     }
 }
 
-private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float) {
+private fun clustered(id: String, geoJson: String): GeoJsonSource {
+    fun sum(property: String) = literal("+")
+    return GeoJsonSource(
+        id, geoJson,
+        GeoJsonOptions()
+            .withCluster(true)
+            .withClusterRadius(CLUSTER_RADIUS)
+            .withClusterMaxZoom(CLUSTER_MAX_ZOOM)
+            .withClusterProperty(MapProps.OPEN, sum(MapProps.OPEN), get(MapProps.OPEN))
+            .withClusterProperty(MapProps.FRESH, sum(MapProps.FRESH), get(MapProps.FRESH))
+            .withClusterProperty(MapProps.STATUS, sum(MapProps.STATUS), get(MapProps.STATUS)),
+    )
+}
+
+private fun markers(layer: String, source: String) = SymbolLayer(layer, source).withProperties(
+    iconImage(get(MapProps.MARKER)),
+    iconAllowOverlap(true), iconIgnorePlacement(true),
+    symbolSortKey(get(MapProps.RANK)),
+)
+
+private fun Style.addSpaces(data: MapData, palette: MapPalette, density: Float) {
     MarkerState.entries.forEach { addImage(markerImage(it), markerBitmap(it, palette, density)) }
     (0..RING_STEPS).forEach { addImage(ringImage(it), ringBitmap(it, palette, density)) }
     addImage(RING_DIM, ringBitmap(null, palette, density))
     addImage(RING_LISTED, listedRingBitmap(palette, density))
 
-    fun sum(property: String) = literal("+")
-    addSource(
-        GeoJsonSource(
-            SPACES, geoJson,
-            GeoJsonOptions()
-                .withCluster(true)
-                .withClusterRadius(CLUSTER_RADIUS)
-                .withClusterMaxZoom(CLUSTER_MAX_ZOOM)
-                .withClusterProperty(MapProps.OPEN, sum(MapProps.OPEN), get(MapProps.OPEN))
-                .withClusterProperty(MapProps.FRESH, sum(MapProps.FRESH), get(MapProps.FRESH))
-                .withClusterProperty(MapProps.STATUS, sum(MapProps.STATUS), get(MapProps.STATUS)),
-        )
-    )
+    addSource(clustered(ALL, data.all))
+    addSource(clustered(LISTED, data.listed))
+    addSource(GeoJsonSource(SPACES, data.spaces))
 
     // Share of open spaces rounded to the ring's steps; never empty or full unless it really is
     // Only of those that publish a status; a group without any just says how many places it has
@@ -177,7 +216,7 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
     }
     val noCurrentData = eq(get(MapProps.FRESH), literal(0))
     addLayer(
-        SymbolLayer(CLUSTERS_LAYER, SPACES).withProperties(
+        SymbolLayer(CLUSTERS_LAYER, ALL).withProperties(
             iconImage(
                 switchCase(
                     noStatus, literal(RING_LISTED),
@@ -213,14 +252,31 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
             textSize(12f),
             textColor(palette.onSurface),
             iconAllowOverlap(true), iconIgnorePlacement(true), textAllowOverlap(true), textIgnorePlacement(true),
-        ).withFilter(has("point_count"))
+        ).withFilter(has("point_count")).apply { maxZoom = SPACES_APART_ZOOM }
     )
+    addLayer(markers(FAR_POINTS_LAYER, ALL).withFilter(not(has("point_count"))).apply { maxZoom = SPACES_APART_ZOOM })
+
+    // Closer: fablabs below, spaces on top of them
+    val shift = LISTED_SHIFT_DP / LISTED_SCALE
+    val textShift = LISTED_SHIFT_DP / LISTED_TEXT_SP
     addLayer(
-        SymbolLayer(POINTS_LAYER, SPACES).withProperties(
-            iconImage(get(MapProps.MARKER)),
-            iconAllowOverlap(true), iconIgnorePlacement(true),
-            symbolSortKey(get(MapProps.RANK)),
-        ).withFilter(not(has("point_count")))
+        SymbolLayer(LISTED_CLUSTERS_LAYER, LISTED).withProperties(
+            iconImage(RING_LISTED), iconSize(LISTED_SCALE), iconOffset(arrayOf(shift, shift)),
+            textField(toString(get("point_count"))), textOffset(arrayOf(textShift, textShift)),
+            textFont(arrayOf(MapStyles.FONT)), textSize(LISTED_TEXT_SP), textColor(palette.onSurface),
+            iconAllowOverlap(true), iconIgnorePlacement(true), textAllowOverlap(true), textIgnorePlacement(true),
+        ).withFilter(has("point_count")).apply { minZoom = SPACES_APART_ZOOM }
+    )
+    addLayer(markers(LISTED_POINTS_LAYER, LISTED).withFilter(not(has("point_count"))).apply { minZoom = SPACES_APART_ZOOM })
+    addLayer(
+        markers(SPACE_POINTS_LAYER, SPACES).withProperties(
+            iconSize(
+                interpolate(
+                    linear(), zoom(),
+                    stop(SPACES_APART_ZOOM, FAR_SCALE), stop(FULL_SCALE_ZOOM, 1f),
+                )
+            )
+        ).apply { minZoom = SPACES_APART_ZOOM }
     )
     addSource(GeoJsonSource(ME))
     addLayer(
@@ -230,37 +286,46 @@ private fun Style.addSpaces(geoJson: String, palette: MapPalette, density: Float
     )
 }
 
+/** A group on screen: the source that made it and its feature. */
+private data class Cluster(val source: String, val feature: Feature)
+
 /** Handles a tap: zooms into a group, or reports the spaces under the finger. */
 private fun MapLibreMap.onTap(point: LatLng, density: Float, onSpaces: (List<String>) -> Unit): Boolean {
     val screen = projection.toScreenLocation(point)
     val half = TAP_REACH * density
     val area = RectF(screen.x - half, screen.y - half, screen.x + half, screen.y + half)
-    fun onScreen(feature: Feature): OnScreen<Feature>? {
-        val geometry = feature.geometry() as? Point ?: return null
-        val at: PointF = projection.toScreenLocation(LatLng(geometry.latitude(), geometry.longitude()))
-        return OnScreen(feature, at.x / density, at.y / density)
+    fun <T> onScreen(layer: String, shift: Float = 0f, item: (Feature) -> T) =
+        queryRenderedFeatures(area, layer).mapNotNull { feature ->
+            val geometry = feature.geometry() as? Point ?: return@mapNotNull null
+            val at: PointF = projection.toScreenLocation(LatLng(geometry.latitude(), geometry.longitude()))
+            OnScreen(item(feature), at.x / density + shift, at.y / density + shift)
+        }
+    val markers = listOf(FAR_POINTS_LAYER, LISTED_POINTS_LAYER, SPACE_POINTS_LAYER)
+        .flatMap { layer -> onScreen(layer) { it } }
+    val clusters = onScreen(CLUSTERS_LAYER) { Cluster(ALL, it) } +
+        onScreen(LISTED_CLUSTERS_LAYER, LISTED_SHIFT_DP) { Cluster(LISTED, it) }
+    fun urls(features: List<Feature>) = features.mapNotNull { it.getStringProperty(MapProps.URL) }.distinct()
+    return when (val hit = hit(markers, clusters, screen.x / density, screen.y / density)) {
+        Hit.Nothing -> false
+        is Hit.Group -> openCluster(hit.cluster, density, onSpaces)
+        is Hit.Markers -> urls(hit.markers).also { if (it.isNotEmpty()) onSpaces(it) }.isNotEmpty()
+        is Hit.Both -> {
+            onSpaces((urls(hit.markers) + urls(leaves(hit.cluster))).distinct())
+            true
+        }
     }
-    val x = screen.x / density
-    val y = screen.y / density
-    val cluster = underFinger(queryRenderedFeatures(area, CLUSTERS_LAYER).mapNotNull(::onScreen), x, y).firstOrNull()
-    val points = underFinger(queryRenderedFeatures(area, POINTS_LAYER).mapNotNull(::onScreen), x, y)
-    fun distance(feature: Feature) = onScreen(feature)?.let { hypot(it.x - x, it.y - y) } ?: Float.MAX_VALUE
-    if (cluster != null && (points.isEmpty() || distance(cluster) <= distance(points.first()))) {
-        return openCluster(cluster, density, onSpaces)
-    }
-    val urls = points.mapNotNull { it.getStringProperty(MapProps.URL) }.distinct()
-    if (urls.isEmpty()) return false
-    onSpaces(urls)
-    return true
 }
 
-private fun MapLibreMap.openCluster(cluster: Feature, density: Float, onSpaces: (List<String>) -> Unit): Boolean {
-    val source = style?.getSourceAs<GeoJsonSource>(SPACES) ?: return false
-    val leaves = source.getClusterLeaves(cluster, 100, 0).features().orEmpty()
+private fun MapLibreMap.leaves(cluster: Cluster): List<Feature> =
+    style?.getSourceAs<GeoJsonSource>(cluster.source)?.getClusterLeaves(cluster.feature, 100, 0)?.features().orEmpty()
+
+private fun MapLibreMap.openCluster(cluster: Cluster, density: Float, onSpaces: (List<String>) -> Unit): Boolean {
+    val source = style?.getSourceAs<GeoJsonSource>(cluster.source) ?: return false
+    val leaves = leaves(cluster)
     val places = leaves.mapNotNull { leaf -> (leaf.geometry() as? Point)?.let { Coordinates(it.latitude(), it.longitude()) } }
-    val center = cluster.geometry() as Point
+    val center = cluster.feature.geometry() as Point
     val at = LatLng(center.latitude(), center.longitude())
-    when (val tap = clusterTap(source.getClusterExpansionZoom(cluster), places)) {
+    when (val tap = clusterTap(source.getClusterExpansionZoom(cluster.feature), places)) {
         is ClusterTap.Expand -> animateCamera(CameraUpdateFactory.newLatLngZoom(at, tap.zoom))
         ClusterTap.ListPlaces -> onSpaces(leaves.mapNotNull { it.getStringProperty(MapProps.URL) })
         ClusterTap.ShowPlaces -> {
@@ -275,14 +340,14 @@ private fun MapLibreMap.openCluster(cluster: Feature, density: Float, onSpaces: 
 }
 
 /**
- * The MapLibre view. Data changes only replace the GeoJSON of its source; a new style (light or
+ * The MapLibre view. Data changes only replace the GeoJSON of its sources; a new style (light or
  * dark, or a [retry]) rebuilds the layers.
  *
  * @param framing where to open, null while unknown.
  */
 @Composable
 fun SpaceMap(
-    geoJson: String,
+    data: MapData,
     palette: MapPalette,
     dark: Boolean,
     framing: Framing?,
@@ -304,7 +369,7 @@ fun SpaceMap(
     val context = LocalContext.current
     val density = LocalDensity.current.density
     val cameraStore = remember(context) { CameraStore(context) }
-    val currentGeoJson by rememberUpdatedState(geoJson)
+    val currentData by rememberUpdatedState(data)
     val currentOnSpaces by rememberUpdatedState(onSpaces)
     val currentOnFailed by rememberUpdatedState(onLoadFailed)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -386,7 +451,7 @@ fun SpaceMap(
         style = null
         logos.detach()
         loaded.setStyle(Style.Builder().fromUri(MapStyles.url(dark))) {
-            it.addSpaces(currentGeoJson, palette, density)
+            it.addSpaces(currentData, palette, density)
             logos.attach(loaded, it, palette)
             style = it
             currentOnFailed(false)
@@ -395,8 +460,11 @@ fun SpaceMap(
         if (style == null) currentOnFailed(true)
     }
 
-    LaunchedEffect(style, geoJson) {
-        style?.takeIf { it.isFullyLoaded }?.getSourceAs<GeoJsonSource>(SPACES)?.setGeoJson(geoJson)
+    LaunchedEffect(style, data) {
+        val loaded = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
+        loaded.getSourceAs<GeoJsonSource>(ALL)?.setGeoJson(data.all)
+        loaded.getSourceAs<GeoJsonSource>(SPACES)?.setGeoJson(data.spaces)
+        loaded.getSourceAs<GeoJsonSource>(LISTED)?.setGeoJson(data.listed)
     }
     controller.me = myPosition
     LaunchedEffect(style, myPosition) {

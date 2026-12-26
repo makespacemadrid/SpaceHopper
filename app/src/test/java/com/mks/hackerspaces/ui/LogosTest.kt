@@ -8,7 +8,9 @@ import com.mks.hackerspaces.ui.map.ClusterTap
 import com.mks.hackerspaces.ui.map.LogoQueue
 import com.mks.hackerspaces.ui.map.OnScreen
 import com.mks.hackerspaces.ui.map.Plate
+import com.mks.hackerspaces.ui.map.Hit
 import com.mks.hackerspaces.ui.map.clusterTap
+import com.mks.hackerspaces.ui.map.hit
 import com.mks.hackerspaces.ui.map.decodableSize
 import com.mks.hackerspaces.ui.map.logoImage
 import com.mks.hackerspaces.ui.map.mapLogo
@@ -119,5 +121,31 @@ class LogosTest {
         assertEquals(ClusterTap.Expand(5.5), clusterTap(5, listOf(madrid, toledo)))
         assertEquals(ClusterTap.ShowPlaces, clusterTap(7, listOf(madrid, toledo)))
         assertEquals(ClusterTap.ListPlaces, clusterTap(7, listOf(madrid, madrid)))
+    }
+
+    @Test
+    fun `a marker and a group that overlap can both be tapped`() {
+        val marker = listOf(OnScreen("space", 0f, 0f))
+        val group = listOf(OnScreen("labs", 20f, 0f))
+        assertEquals(Hit.Markers(listOf("space")), hit(marker, group, 2f, 0f))
+        assertEquals(Hit.Group("labs"), hit(marker, group, 18f, 0f))
+        // As near to both: the marker is the one drawn on top
+        assertEquals(Hit.Markers(listOf("space")), hit(marker, group, 10f, 0f))
+    }
+
+    @Test
+    fun `a group hidden under a marker is offered with it`() {
+        val marker = listOf(OnScreen("space", 0f, 0f))
+        val group = listOf(OnScreen("labs", 10f, 0f))
+        assertEquals(Hit.Both(listOf("space"), "labs"), hit(marker, group, 0f, 0f))
+    }
+
+    @Test
+    fun `a tap finds what is within reach`() {
+        val marker = listOf(OnScreen("space", 100f, 0f))
+        val group = listOf(OnScreen("labs", 0f, 0f))
+        assertEquals(Hit.Group("labs"), hit(marker, group, 5f, 0f))
+        assertEquals(Hit.Markers(listOf("space")), hit(marker, group, 95f, 0f))
+        assertEquals(Hit.Nothing, hit(marker, group, 50f, 0f))
     }
 }

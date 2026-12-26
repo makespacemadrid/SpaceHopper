@@ -5,6 +5,7 @@ import com.mks.hackerspaces.data.catalog.Coordinates
 import com.mks.hackerspaces.data.model.Freshness
 import com.mks.hackerspaces.ui.map.Framing
 import com.mks.hackerspaces.ui.map.initialFraming
+import com.mks.hackerspaces.ui.map.mapData
 import com.mks.hackerspaces.ui.map.spacesGeoJson
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -46,6 +47,16 @@ class MapDataTest {
         val properties = json.asJsonObject.getAsJsonArray("features")[0].asJsonObject.getAsJsonObject("properties")
         assertEquals("marker-no_status", properties["marker"].asString)
         assertEquals(listOf(0, 0, 0, 0), listOf("open", "fresh", "status", "rank").map { properties[it].asInt })
+    }
+
+    @Test
+    fun `spaces and fablabs have their own source, and one has both`() {
+        val data = mapData(listOf(space(url = "fablabs:1", lat = 1.0, lon = 2.0), space("s", url = "u1", lat = 3.0, lon = 4.0)))
+        fun urls(json: String) = JsonParser.parseString(json).asJsonObject.getAsJsonArray("features")
+            .map { it.asJsonObject.getAsJsonObject("properties")["url"].asString }
+        assertEquals(listOf("u1"), urls(data.spaces))
+        assertEquals(listOf("fablabs:1"), urls(data.listed))
+        assertEquals(listOf("u1", "fablabs:1"), urls(data.all))
     }
 
     @Test
