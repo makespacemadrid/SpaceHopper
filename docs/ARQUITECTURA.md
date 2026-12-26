@@ -12,7 +12,7 @@
 | `data.remote` | Agregador, directorio, endpoints de los espacios, clientes HTTP |
 | `data.local` | Instantánea en fichero y preferencias (DataStore) |
 | `ui` | Esqueleto, `SpaceViewModel` y lo común (estado de un espacio, campana, avisos) |
-| `ui.home`, `ui.explore`, `ui.near`, `ui.detail`, `ui.map` | Una carpeta por pantalla, con su lógica sin Android |
+| `ui.home`, `ui.explore`, `ui.near`, `ui.detail`, `ui.map`, `ui.welcome` | Una carpeta por pantalla, con su lógica sin Android |
 | `ui.components`, `ui.theme` | Piezas compartidas y sistema visual |
 
 Sin inyección de dependencias: `AppData.get(context)` da el repositorio y los ajustes a la
